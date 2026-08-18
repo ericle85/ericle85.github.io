@@ -1,6 +1,12 @@
 .animated-wave {
   float: left;
   margin-right: 10px;
+  cursor: pointer; /* hints the hand is hover-interactive */
+  display: inline-block;
+  font-size: 32px; /* matches the old 32x32 image */
+  line-height: 1; /* keep the glyph from adding vertical space */
+  transform-origin: 80% 80%; /* pivot near the wrist */
+  will-change: transform;
 }
 .sunset {
   width: 200px;
