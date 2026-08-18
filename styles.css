@@ -36,5 +36,10 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px; /* Adds space between items */
+  gap: 10px;
+}
+
+::selection {
+  background-color: #1a4f6d;
+  color: #ffffff;
 }
