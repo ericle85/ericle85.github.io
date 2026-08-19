@@ -1,3 +1,6 @@
+.kangaroo {
+  text-align: right;
+}
 .animated-wave {
   float: left;
   margin-right: 10px;
@@ -42,4 +45,8 @@ body {
 ::selection {
   background-color: #1a4f6d;
   color: #ffffff;
+}
+
+iframe {
+  border-radius: 20px;
 }
