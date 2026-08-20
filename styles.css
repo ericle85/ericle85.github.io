@@ -60,6 +60,10 @@ iframe {
   }
 }
 
+ul {
+  margin-left: 40px;
+}
+
 .title,
 .sunset {
   opacity: 0;
@@ -71,17 +75,23 @@ iframe {
   animation: fadeIn 1s ease 0.5s forwards;
 }
 
-.things-made,
-.things-list {
+.things-made {
   opacity: 0;
   animation: fadeIn 1.5s ease 0.5s forwards;
+  margin-bottom: 0;
 }
 
 .things-list {
+  margin-top: 0;
+  opacity: 0;
+  animation: fadeIn 2.5s ease 0.5s forwards;
+}
+
+.things-list,
+footer {
   font-family: "Cause", cursive;
   color: #1c1c1c;
   font-size: 16pt;
-  padding-left: 20px;
 }
 
 .things-list a {
@@ -90,16 +100,20 @@ iframe {
 }
 
 footer {
-  margin-top: 200px;
-  padding-bottom: 40px;
+  margin-top: 700px;
+  padding-bottom: 80px;
   font-family: "Cause", cursive;
   font-size: 16pt;
   opacity: 0;
-  animation: fadeIn 1.5s ease 0.5s forwards;
+  animation: fadeIn 3.1s ease 0.5s forwards;
 }
 
 footer a {
   color: #1c1c1c;
   text-decoration: underline;
   margin-right: 15px;
+}
+
+a:hover {
+  color: blue;
 }
