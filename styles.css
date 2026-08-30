@@ -129,3 +129,27 @@ footer a {
 a:hover {
   color: blue;
 }
+
+.bc-tooltip {
+  position: relative;
+  text-decoration: underline dotted;
+  cursor: default;
+}
+
+.bc-tooltip-text {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1c1c1c;
+  color: #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12pt;
+  white-space: nowrap;
+}
+
+.bc-tooltip:hover .bc-tooltip-text {
+  display: block;
+}
