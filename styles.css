@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Cause:wght@100..900&display=swap");
+
 .animated-wave {
   float: left;
   margin-right: 10px;
@@ -22,13 +24,11 @@
   border-radius: 20px;
   background-color: #000000;
 }
-p {
+body {
   font-family: "Cause", cursive;
   color: #1c1c1c;
   font-weight: normal;
   font-size: 16pt;
-}
-body {
   background-color: #f2efed;
 }
 .title {
@@ -75,13 +75,6 @@ ul {
   margin-top: 0;
 }
 
-.things-list,
-footer {
-  font-family: "Cause", cursive;
-  color: #1c1c1c;
-  font-size: 16pt;
-}
-
 .things-list a {
   color: #1c1c1c;
   text-decoration: underline;
@@ -90,8 +83,6 @@ footer {
 footer {
   margin-top: 40px;
   margin-bottom: 40px;
-  font-family: "Cause", cursive;
-  font-size: 16pt;
 }
 
 footer a {
