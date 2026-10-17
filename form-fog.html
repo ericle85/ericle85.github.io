@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>🌁 form fog</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .form-demo { width: 60%; display: grid; grid-template-columns: 1fr 1fr; min-height: 260px; font-family: system-ui, sans-serif; font-size: 12px; border-radius: 20px; }
+      .form-demo section { display: grid; grid-template-rows: auto 1fr; place-items: center; padding: 1rem; }
+      .form-demo section + section { border-left: 1px solid #ddd; }
+      .form-demo section > h3 { margin: 0; color: #888; font-weight: 500; }
+      .form-demo .stage { transition: opacity 150ms ease; width: min(90%, 240px); text-align: center; }
+      .form-demo .stage.out { opacity: 0; }
+      .form-demo .choices { display: flex; gap: .5rem; }
+      .form-demo .choices button { flex: 1; padding: 1rem .5rem; font-size: .9rem; border: 2px solid #222; background: #fff; border-radius: 8px; cursor: pointer; }
+      .form-demo .choices button:hover { background: #222; color: #fff; }
+      .form-demo form { display: grid; gap: .5rem; text-align: left; }
+      .form-demo input, .form-demo form button { padding: .5rem; font-size: .85rem; border-radius: 6px; border: 1px solid #aaa; }
+      .form-demo form button { background: #222; color: #fff; border: none; cursor: pointer; }
+      .form-demo h2 { font-size: 1rem; } .form-demo pre { text-align: left; background: #fff; padding: .5rem; border-radius: 8px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <p class="title">🌁 form fog</p>
+    <p>Why do we have name, phone number, email at the top of forms? Why can’t they be placed at the end?</p>
+    <p>Maybe we see forms as a way to indirectly communicate with whoever owns the form. Like a text message. “Hey, I’m ___”, which is why we have the name and info at the top?</p>
+    <p>Maybe for those who review the forms, they see a person, Eric, and they associate the name to the response? I guess if the name and info were at the end, there isn’t a connection between person x and what they filled out.</p>
+    <p>In this form, filling out the name and email is the slowest part; everything else is very fast. Is it better to start fast and slow down, or start slow then speed up? Let's try it out.</p>
+    <div class="form-demo">
+      <section><h3>Name first</h3><div class="stage" id="first"></div></section>
+      <section><h3>Name last</h3><div class="stage" id="last"></div></section>
+    </div>
+    <p>Which feels better? What form feels more elegant to fill out? What form feels better in the context that I was just doing some other task and I quickly switched my tab to the form?</p>
+    <p>I personally find having names at the end feels better, though idk what most other people will think.</p>
+    <footer>
+      <a href="/">🏠 home</a>
+      <a href="https://instagram.com/erric.le">📷 ig</a>
+      <a href="mailto:eric.tanh.le@gmail.com">📬 email</a>
+    </footer>
+    <script>
+      const steps = [
+        { q: "Question 1", options: ["Option A", "Option B"] },
+        { q: "Question 2", options: ["Option A", "Option B"] },
+        { q: "Question 3", options: ["Option A", "Option B"] },
+      ];
+
+      const run = (stage, contactFirst) => {
+        const fade = render => {
+          stage.classList.add("out");
+          setTimeout(() => { render(); stage.classList.remove("out"); }, 150);
+        };
+
+        const contact = (title, cta, onDone) => {
+          stage.innerHTML = `<h2>${title}</h2><form>
+            <input name="name" placeholder="Name" required autocomplete="name">
+            <input name="email" type="email" placeholder="Email" required autocomplete="email">
+            <input name="phone" type="tel" placeholder="Phone number" required autocomplete="tel">
+            <button>${cta}</button></form>`;
+          stage.querySelector("form").onsubmit = e => {
+            e.preventDefault();
+            fade(() => onDone(Object.fromEntries(new FormData(e.target))));
+          };
+        };
+
+        const choices = (i, answers, onDone) => {
+          if (i === steps.length) return onDone(answers);
+          stage.innerHTML = `<h2>${steps[i].q}</h2><div class="choices">${
+            steps[i].options.map(o => `<button>${o}</button>`).join("")
+          }</div>`;
+          stage.querySelectorAll("button").forEach(b =>
+            b.onclick = () => fade(() => choices(i + 1, [...answers, b.textContent], onDone))
+          );
+        };
+
+        const done = result => {
+          stage.innerHTML = `<h2>Thanks!</h2><pre>${JSON.stringify(result, null, 2)}</pre>`;
+        };
+
+        contactFirst
+          ? contact("First, who are you?", "Continue", c => choices(0, [], answers => done({ ...c, answers })))
+          : choices(0, [], answers => contact("Last thing", "Submit", c => done({ ...c, answers })));
+      };
+
+      run(document.getElementById("first"), true);
+      run(document.getElementById("last"), false);
+    </script>
+  </body>
+</html>
