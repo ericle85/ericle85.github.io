@@ -1,0 +1,13 @@
+{
+	"name": "mywebsite",
+	"private": true,
+	"scripts": {
+		"dev": "bun x serve . -l 3030",
+		"lint": "biome check .",
+		"format": "biome check --write ."
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.11",
+		"@types/bun": "latest"
+	}
+}

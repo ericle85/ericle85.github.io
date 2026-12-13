@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <title>🦘 ERIC LE</title>
@@ -33,36 +33,28 @@
     </style>
   </head>
   <body>
-    <main></main>
-    <button id="edit-btn" aria-label="edit">✏️</button>
+    <main>Hello World</main>
+    <button id="edit-btn" type="button" aria-label="edit">✏️</button>
     <script>
       const getToken = () => localStorage.getItem("ghToken");
       const whoami = (token) =>
         fetch("https://api.github.com/user", {
-          headers: { Authorization: "Bearer " + token },
+          headers: { Authorization: `Bearer ${token}` },
         }).then((r) => (r.ok ? r.json().then((u) => u.login) : null));
-      document.getElementById("edit-btn").onclick = async () => {
+      const btn = document.getElementById("edit-btn");
+      const setOwner = (on) => (btn.style.display = on ? "none" : "");
+      btn.onclick = async () => {
         let token = getToken();
-        if (token && (await whoami(token))) return (location.href = "editor.html");
-        if (token) localStorage.removeItem("ghToken");
-        const t = prompt(
-          "u eric?",
-        );
-        if (!t) return;
-        const login = await whoami(t.trim());
-        if (login) {
-          localStorage.setItem("ghToken", t.trim());
-          location.href = "editor.html";
-        } else {
-          alert("GitHub rejected that token");
+        if (!token || !(await whoami(token))) {
+          localStorage.removeItem("ghToken");
+          const t = prompt("u eric?");
+          if (!t) return;
+          if (!(await whoami(t.trim()))) return alert("GitHub rejected that token");
+          token = t.trim();
+          localStorage.setItem("ghToken", token);
         }
+        setOwner(true);
       };
-      if (getToken())
-        whoami(getToken()).then((login) =>
-          login
-            ? document.body.classList.add("owner")
-            : localStorage.removeItem("ghToken"),
-        );
     </script>
   </body>
 </html>
