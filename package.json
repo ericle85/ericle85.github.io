@@ -1,13 +1,30 @@
 {
 	"name": "mywebsite",
 	"private": true,
+	"type": "module",
 	"scripts": {
-		"dev": "bun x serve . -l 3030",
+		"dev": "vite",
+		"build": "vite build && cp dist/index.html dist/404.html && cp -r pages dist/pages",
+		"preview": "vite preview",
+		"typecheck": "tsc --noEmit",
+		"test": "bun test",
 		"lint": "biome check .",
 		"format": "biome check --write ."
 	},
+	"dependencies": {
+		"@tiptap/core": "^3.35.2",
+		"@tiptap/react": "^3.35.2",
+		"@tiptap/starter-kit": "^3.35.2",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
+	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
-		"@types/bun": "latest"
+		"@types/bun": "latest",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.3.1",
+		"typescript": "^7.0.2",
+		"vite": "^8.4.2"
 	}
 }
