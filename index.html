@@ -36,25 +36,9 @@
     <main>Hello World</main>
     <button id="edit-btn" type="button" aria-label="edit">✏️</button>
     <script>
-      const getToken = () => localStorage.getItem("ghToken");
-      const whoami = (token) =>
-        fetch("https://api.github.com/user", {
-          headers: { Authorization: `Bearer ${token}` },
-        }).then((r) => (r.ok ? r.json().then((u) => u.login) : null));
       const btn = document.getElementById("edit-btn");
       const setOwner = (on) => (btn.style.display = on ? "none" : "");
-      btn.onclick = async () => {
-        let token = getToken();
-        if (!token || !(await whoami(token))) {
-          localStorage.removeItem("ghToken");
-          const t = prompt("u eric?");
-          if (!t) return;
-          if (!(await whoami(t.trim()))) return alert("GitHub rejected that token");
-          token = t.trim();
-          localStorage.setItem("ghToken", token);
-        }
-        setOwner(true);
-      };
+      btn.onclick = () => setOwner(true);
     </script>
   </body>
 </html>
