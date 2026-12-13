@@ -36,7 +36,6 @@
     <main></main>
     <button id="edit-btn" aria-label="edit">✏️</button>
     <script>
-      // shortcut: token lives only in the owner's browser; swap for OAuth if it ever matters
       const getToken = () => localStorage.getItem("ghToken");
       const whoami = (token) =>
         fetch("https://api.github.com/user", {
@@ -44,18 +43,16 @@
         }).then((r) => (r.ok ? r.json().then((u) => u.login) : null));
       document.getElementById("edit-btn").onclick = async () => {
         let token = getToken();
-        if (token && (await whoami(token)))
-          return alert("signed in — editor coming soon");
-        if (token) localStorage.removeItem("ghToken"); // stale token, re-sign in
+        if (token && (await whoami(token))) return (location.href = "editor.html");
+        if (token) localStorage.removeItem("ghToken");
         const t = prompt(
-          "paste your GitHub token\n(fine-grained, Contents: read/write on myWebsite)",
+          "u eric?",
         );
         if (!t) return;
         const login = await whoami(t.trim());
         if (login) {
           localStorage.setItem("ghToken", t.trim());
-          document.body.classList.add("owner");
-          alert(`signed in as @${login} — editor coming soon`);
+          location.href = "editor.html";
         } else {
           alert("GitHub rejected that token");
         }
