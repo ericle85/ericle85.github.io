@@ -1,5 +1,5 @@
 import { Node } from "@tiptap/core";
-import { getTitle } from "./store";
+import { getTitle } from "../lib/store";
 
 export const Subpage = Node.create({
 	name: "subpage",

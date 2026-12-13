@@ -63,6 +63,35 @@ test("setDoc and getDoc round-trip", async () => {
 	expect(store.getDoc("about")).toEqual(doc);
 });
 
+test("setTitle updates the manifest entry and notifies", async () => {
+	mockFetch({
+		"/pages/index.json": [{ slug: "home", title: "Home", parent: null }],
+	});
+	const store = await freshStore();
+	await store.ensureLoaded();
+	let notifications = 0;
+	store.subscribe(() => {
+		notifications += 1;
+	});
+	store.setTitle("home", "Eric");
+	expect(store.getTitle("home")).toBe("Eric");
+	expect(store.getManifest()).toEqual([
+		{ slug: "home", title: "Eric", parent: null },
+	]);
+	expect(notifications).toBe(1);
+});
+
+test("setTitle adds a manifest entry for unknown slugs", async () => {
+	mockFetch({ "/pages/index.json": [] });
+	const store = await freshStore();
+	await store.ensureLoaded();
+	store.setTitle("about", "About");
+	expect(store.getManifest()).toEqual([
+		{ slug: "about", title: "About", parent: null },
+	]);
+	expect(store.getTitle("about")).toBe("About");
+});
+
 test("loadDoc fetches and caches, false on 404", async () => {
 	mockFetch({
 		"/pages/index.json": [],

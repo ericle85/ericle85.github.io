@@ -3,7 +3,7 @@ import Suggestion, {
 	exitSuggestion,
 	type SuggestionProps,
 } from "@tiptap/suggestion";
-import { addPage } from "./store";
+import { addPage } from "../lib/store";
 
 export type SlashItem = {
 	id: string;
@@ -59,18 +59,13 @@ export function slashItems(currentSlug: string): SlashItem[] {
 			action: (editor) => editor.chain().focus().toggleOrderedList().run(),
 		},
 		{
-			id: "quote",
-			title: "Quote",
-			action: (editor) => editor.chain().focus().toggleBlockquote().run(),
-		},
-		{
 			id: "divider",
 			title: "Divider",
 			action: (editor) => editor.chain().focus().setHorizontalRule().run(),
 		},
 		{
 			id: "subpage",
-			title: "Subpage",
+			title: "Page",
 			action: (editor) => {
 				const entry = addPage(currentSlug);
 				editor

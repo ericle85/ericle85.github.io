@@ -39,6 +39,15 @@ export function setDoc(slug: string, doc: JSONContent): void {
 	docs.set(slug, doc);
 }
 
+export function setTitle(slug: string, title: string): void {
+	manifest = manifest.some((entry) => entry.slug === slug)
+		? manifest.map((entry) =>
+				entry.slug === slug ? { ...entry, title } : entry,
+			)
+		: [...manifest, { slug, title, parent: null }];
+	notify();
+}
+
 export function hasDoc(slug: string): boolean {
 	return docs.has(slug);
 }

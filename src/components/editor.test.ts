@@ -40,14 +40,15 @@ const { isSlashMenuOpen, registerSlashMenu, slashItems } = await import(
 	"./slash-menu"
 );
 const { Subpage } = await import("./subpage");
-const store = await import("./store");
+const { GhostText } = await import("./ghost-text");
+const store = await import("../lib/store");
 
 function makeEditor(): InstanceType<typeof Editor> {
 	const element = domDocument.createElement("div");
 	domDocument.body.appendChild(element);
 	return new Editor({
 		element,
-		extensions: [StarterKit, Subpage],
+		extensions: [StarterKit, Subpage, GhostText],
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	});
 }
@@ -141,6 +142,45 @@ test("escape closes the menu without leaking to window listeners", async () => {
 	expect(domDocument.querySelector(".slash-menu")).toBeNull();
 	expect(isSlashMenuOpen()).toBe(false);
 	expect(sawOpenAtWindow).toBe(true);
+	editor.destroy();
+});
+
+test("empty blocks get ghost text that clears when typed and returns when emptied", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{ type: "paragraph" },
+			{ type: "heading", attrs: { level: 1 } },
+			{ type: "heading", attrs: { level: 3 } },
+			{
+				type: "bulletList",
+				content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+			},
+			{
+				type: "orderedList",
+				content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+			},
+		],
+	});
+	const dom = editor.view.dom;
+	expect(dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
+		"Press / to insert blocks",
+	);
+	expect(dom.querySelector("h1")?.getAttribute("data-ghost")).toBe("Heading 1");
+	expect(dom.querySelector("h3")?.getAttribute("data-ghost")).toBe("Heading 3");
+	expect(dom.querySelector("ul li p")?.getAttribute("data-ghost")).toBe("List");
+	expect(dom.querySelector("ol li p")?.getAttribute("data-ghost")).toBe("List");
+
+	editor.commands.setTextSelection(1);
+	editor.commands.insertContent("Hi");
+	expect(dom.querySelector("p")?.hasAttribute("data-ghost")).toBe(false);
+	expect(dom.querySelector("ul li p")?.getAttribute("data-ghost")).toBe("List");
+
+	editor.commands.deleteRange({ from: 1, to: 3 });
+	expect(dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
+		"Press / to insert blocks",
+	);
 	editor.destroy();
 });
 

@@ -9,7 +9,7 @@ test("filterSlashItems filters by title, case-insensitive", () => {
 		"heading2",
 		"heading3",
 	]);
-	expect(filterSlashItems(items, "SUBPAGE").map((item) => item.id)).toEqual([
+	expect(filterSlashItems(items, "PAGE").map((item) => item.id)).toEqual([
 		"subpage",
 	]);
 	expect(filterSlashItems(items, "zzz")).toHaveLength(0);
@@ -24,7 +24,6 @@ test("slashItems includes the core block set", () => {
 		"heading3",
 		"bulletList",
 		"numberedList",
-		"quote",
 		"divider",
 		"subpage",
 	]) {

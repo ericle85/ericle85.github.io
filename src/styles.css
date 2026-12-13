@@ -47,9 +47,39 @@ body {
 	opacity: 1;
 }
 
+.page-title {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0 0 8px;
+	padding: 0;
+	border: none;
+	background: none;
+	outline: none;
+	font-family: inherit;
+	font-size: 2.4em;
+	font-weight: 700;
+	line-height: 1.2;
+	color: #37352f;
+}
+
+h1.page-title:empty::before {
+	content: "New page";
+	color: #9b9a97;
+}
+
+.page-title::placeholder {
+	color: #9b9a97;
+}
+
 .ProseMirror {
 	min-height: 50vh;
 	outline: none;
+}
+
+.ProseMirror [data-ghost]::before {
+	content: attr(data-ghost);
+	color: #9b9a97;
 }
 
 .ProseMirror h1 {

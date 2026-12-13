@@ -2,17 +2,19 @@ import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { breadcrumbTrail } from "./nav";
-import { navigate, useSlug } from "./router";
-import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
+import { breadcrumbTrail } from "../lib/nav";
+import { navigate, useSlug } from "../lib/router";
 import {
 	ensureLoaded,
 	getDoc,
 	getManifest,
 	loadDoc,
 	setDoc,
+	setTitle,
 	subscribe,
-} from "./store";
+} from "../lib/store";
+import { GhostText } from "./ghost-text";
+import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 import { Subpage } from "./subpage";
 
 type PageState = { slug: string; doc: JSONContent };
@@ -29,7 +31,9 @@ function PageEditor({
 	onChange: (doc: JSONContent) => void;
 }) {
 	const editor = useEditor({
-		extensions: [StarterKit, Subpage],
+		extensions: editable
+			? [StarterKit, Subpage, GhostText]
+			: [StarterKit, Subpage],
 		content: doc,
 		editable,
 		onUpdate: ({ editor }) => onChange(editor.getJSON()),
@@ -97,6 +101,7 @@ export default function App() {
 
 	const ready = page?.slug === slug;
 	const trail = breadcrumbTrail(manifest, slug);
+	const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
 
 	return (
 		<div className="app">
@@ -142,16 +147,29 @@ export default function App() {
 					</a>
 				</p>
 			) : ready && page ? (
-				<PageEditor
-					key={`${slug}:${editing}`}
-					slug={slug}
-					doc={page.doc}
-					editable={editing}
-					onChange={(doc) => {
-						setDoc(slug, doc);
-						setPage({ slug, doc });
-					}}
-				/>
+				<>
+					{editing ? (
+						<input
+							className="page-title"
+							value={title}
+							placeholder="New page"
+							aria-label="Page title"
+							onChange={(event) => setTitle(slug, event.target.value)}
+						/>
+					) : (
+						<h1 className="page-title">{title}</h1>
+					)}
+					<PageEditor
+						key={`${slug}:${editing}`}
+						slug={slug}
+						doc={page.doc}
+						editable={editing}
+						onChange={(doc) => {
+							setDoc(slug, doc);
+							setPage({ slug, doc });
+						}}
+					/>
+				</>
 			) : null}
 		</div>
 	);
