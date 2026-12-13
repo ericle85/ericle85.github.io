@@ -1,71 +1,95 @@
 import type { JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useState } from "react";
-import { breadcrumbTrail, type ManifestEntry } from "./nav";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { breadcrumbTrail } from "./nav";
 import { navigate, useSlug } from "./router";
+import { createSlashMenuExtension, isSlashMenuOpen } from "./slash-menu";
+import {
+	ensureLoaded,
+	getDoc,
+	getManifest,
+	loadDoc,
+	setDoc,
+	subscribe,
+} from "./store";
+import { Subpage } from "./subpage";
 
 type PageState = { slug: string; doc: JSONContent };
 
 function PageEditor({
+	slug,
 	doc,
 	editable,
 	onChange,
 }: {
+	slug: string;
 	doc: JSONContent;
 	editable: boolean;
 	onChange: (doc: JSONContent) => void;
 }) {
 	const editor = useEditor({
-		extensions: [StarterKit],
+		extensions: [StarterKit, Subpage],
 		content: doc,
 		editable,
 		onUpdate: ({ editor }) => onChange(editor.getJSON()),
 	});
+
+	useEffect(() => {
+		editor.registerPlugin(createSlashMenuExtension(editor, slug));
+	}, [editor, slug]);
+
 	return <EditorContent editor={editor} />;
 }
 
 export default function App() {
 	const slug = useSlug();
-	const [manifest, setManifest] = useState<ManifestEntry[]>([]);
+	const manifest = useSyncExternalStore(subscribe, getManifest);
 	const [page, setPage] = useState<PageState | null>(null);
 	const [notFound, setNotFound] = useState(false);
 	const [editing, setEditing] = useState(false);
 
 	useEffect(() => {
-		fetch("/pages/index.json")
-			.then((response) => (response.ok ? response.json() : []))
-			.then(setManifest)
-			.catch(() => setManifest([]));
-	}, []);
-
-	useEffect(() => {
 		setEditing(false);
 		setNotFound(false);
 		let cancelled = false;
-		fetch(`/pages/${slug}.json`)
-			.then((response) => {
-				if (!response.ok) throw new Error(String(response.status));
-				return response.json();
-			})
-			.then((doc: JSONContent) => {
+		(async () => {
+			await ensureLoaded();
+			if (cancelled) return;
+			let doc = getDoc(slug);
+			if (doc === undefined) {
+				const found = await loadDoc(slug);
 				if (cancelled) return;
-				setPage({ slug, doc });
-			})
-			.catch(() => {
-				if (cancelled) return;
-				setPage(null);
-				setNotFound(true);
-			});
+				if (!found) {
+					setPage(null);
+					setNotFound(true);
+					return;
+				}
+				doc = getDoc(slug);
+			}
+			if (doc && !cancelled) setPage({ slug, doc });
+		})();
 		return () => {
 			cancelled = true;
 		};
 	}, [slug]);
 
 	useEffect(() => {
+		const onClick = (event: MouseEvent) => {
+			const anchor = (event.target as HTMLElement).closest("a[data-subpage]");
+			if (!anchor) return;
+			event.preventDefault();
+			const target = anchor.getAttribute("data-subpage");
+			if (target) navigate(target);
+		};
+		document.addEventListener("click", onClick);
+		return () => document.removeEventListener("click", onClick);
+	}, []);
+
+	useEffect(() => {
 		if (!editing) return;
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setEditing(false);
+			if (event.key === "Escape" && !isSlashMenuOpen()) setEditing(false);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
@@ -120,9 +144,13 @@ export default function App() {
 			) : ready && page ? (
 				<PageEditor
 					key={`${slug}:${editing}`}
+					slug={slug}
 					doc={page.doc}
 					editable={editing}
-					onChange={(doc) => setPage({ slug, doc })}
+					onChange={(doc) => {
+						setDoc(slug, doc);
+						setPage({ slug, doc });
+					}}
 				/>
 			) : null}
 		</div>

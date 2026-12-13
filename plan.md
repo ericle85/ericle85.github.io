@@ -94,8 +94,8 @@ Notion-style page editor for editing and publishing my portfolio site.
 
 ## Next steps
 1. ✅ Scaffold project (Dec 13): Vite + React + TS + Tiptap 3 + Bun. `pages/index.json` manifest, one Tiptap doc JSON per page, flat-slug router with 404.html SPA fallback, breadcrumbs, view/edit toggle (✏️ button, Esc exits). Scripts: `bun dev`, `bun run build`, `bun test`, `bun run typecheck`.
-2. Decide deploy mechanism: GitHub Action that builds `dist/` and deploys to Pages on push to main (Pages only rebuilds the default branch; `dist/` is gitignored).
+2. ✅ In-memory editing (Dec 13): in-memory store keeps edits across navigation; slash menu on `@tiptap/suggestion` (text, H1–H3, bullet/numbered list, quote, divider, `/subpage`); `/subpage` atom node — creates a page in memory (`untitled-N`, title "Untitled") and inserts an autolinking reference, click navigates; breadcrumbs update live via store subscription. All in memory: refresh loses unsaved edits until the publish flow lands. 11 tests incl. happy-dom editor smoke tests.
 3. Publish flow increment: PAT input → sessionStorage; branch + commit + PR via GitHub API. Add the CSP meta tag here too (inject at build time so Vite dev isn't broken by the inline react-refresh script).
 4. Create the fine-grained PAT (GitHub settings → Developer settings), scoped + expiring (~90 days).
-5. Design `/subpage` node + page reference format.
-6. Design editor UX: slash menu (`@tiptap/suggestion`), drag handle.
+5. Drag handle for block reordering (hand-rolled or copy experiment source).
+6. Decide deploy mechanism (deferred): GitHub Action that builds `dist/` and deploys to Pages on push to main (Pages only rebuilds the default branch; `dist/` is gitignored).
