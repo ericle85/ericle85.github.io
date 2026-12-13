@@ -71,6 +71,9 @@ Notion-style page editor for editing and publishing my portfolio site.
   - Slash commands: free. `@tiptap/suggestion` (MIT, npm 3.35.2) + the free public slash-commands example — but it's an experiment: no published package, copy the source and make your own extension. Documented supported route is building on `@tiptap/suggestion` yourself.
   - Notion-like template: PAID. Requires Start plan subscription for production use, Tiptap Terms + Pro License, private packages via CLI. The drag handle (`move-node-button`) and slash menu (`slash-dropdown-menu`) live in that paid template. Free Simple Editor template has only formatting buttons, image upload, link popover, lists — no slash menu, no drag handle.
 - Decision: build on free Tiptap core + `@tiptap/suggestion`, hand-roll the drag handle (or copy the experiment source). No subscription needed.
+- Slash-menu wiring gotchas (verify before refactoring):
+  - `registerSlashMenu` **prepends** the suggestion plugin (`handlePlugins` returns `[plugin, ...plugins]`). Appending loses to StarterKit's input-rules plugin, which claims Enter first via ProseMirror's `someProp` first-truthy handler, so Enter never reaches the menu.
+  - The edit-mode Escape handler in `App.tsx` is a **capture-phase** `window` keydown listener. Tiptap's suggestion `onExit` fires synchronously inside PM's bubble-phase keydown, so a bubble-phase listener would see the menu already closed and exit editing on the same Escape that should only close the menu.
 
 ### Custom pieces to build on Tiptap
 1. Slash menu on `@tiptap/suggestion` (text, heading, list, quote, `/subpage`, ...).

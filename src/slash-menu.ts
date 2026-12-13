@@ -83,6 +83,13 @@ export function slashItems(currentSlug: string): SlashItem[] {
 	];
 }
 
+export function registerSlashMenu(editor: Editor, currentSlug: string) {
+	editor.registerPlugin(
+		createSlashMenuExtension(editor, currentSlug),
+		(plugin, plugins) => [plugin, ...plugins],
+	);
+}
+
 export function createSlashMenuExtension(editor: Editor, currentSlug: string) {
 	let popup: HTMLDivElement | null = null;
 	let items: SlashItem[] = [];

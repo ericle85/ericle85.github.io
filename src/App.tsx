@@ -4,7 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { breadcrumbTrail } from "./nav";
 import { navigate, useSlug } from "./router";
-import { createSlashMenuExtension, isSlashMenuOpen } from "./slash-menu";
+import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 import {
 	ensureLoaded,
 	getDoc,
@@ -36,7 +36,7 @@ function PageEditor({
 	});
 
 	useEffect(() => {
-		editor.registerPlugin(createSlashMenuExtension(editor, slug));
+		registerSlashMenu(editor, slug);
 	}, [editor, slug]);
 
 	return <EditorContent editor={editor} />;
@@ -91,8 +91,8 @@ export default function App() {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && !isSlashMenuOpen()) setEditing(false);
 		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
 	}, [editing]);
 
 	const ready = page?.slug === slug;
