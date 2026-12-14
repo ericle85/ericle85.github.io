@@ -242,7 +242,7 @@ test("list items can hold a subpage as their content", () => {
 	editor.destroy();
 });
 
-test("subpage slash action inside an empty list item makes it the item content", () => {
+test("subpage slash action inside a list item gives the caret line its own item", () => {
 	const editor = makeEditor();
 	editor.commands.setContent({
 		type: "doc",
@@ -281,9 +281,88 @@ test("subpage slash action inside an empty list item makes it the item content",
 	const subpageItem = slashItems("home").find((item) => item.id === "subpage");
 	subpageItem?.action(editor);
 	const items = JSON.parse(JSON.stringify(editor.getJSON())).content[0].content;
-	expect(items[0].content[0].type).toBe("paragraph");
+	expect(items).toHaveLength(3);
+	expect(items[0].content[0].content).toEqual([{ type: "text", text: "one" }]);
 	expect(items[1].content[0]).toMatchObject({ type: "subpage" });
-	expect(items[1].content[1]).toEqual({ type: "paragraph" });
+	expect(items[2].content).toEqual([{ type: "paragraph" }]);
+	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+test("Enter inside an empty list item that follows another item adds an item", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [{ type: "subpage", attrs: { slug: "home" } }],
+					},
+					{ type: "listItem", content: [{ type: "paragraph" }] },
+				],
+			},
+		],
+	});
+	let cursorPos = -1;
+	editor.state.doc.descendants((node, pos, parent) => {
+		if (
+			parent?.type.name === "listItem" &&
+			node.isTextblock &&
+			node.content.size === 0
+		) {
+			cursorPos = pos + 1;
+		}
+	});
+	editor.commands.setTextSelection(cursorPos);
+	keydown(editor, "Enter");
+	const items = JSON.parse(JSON.stringify(editor.getJSON())).content[0].content;
+	expect(items).toHaveLength(3);
+	expect(items[2].content).toEqual([{ type: "paragraph" }]);
+	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
+	editor.destroy();
+});
+
+test("Enter inside a subpage list item creates a new list item below it", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{ type: "subpage", attrs: { slug: "home" } },
+							{ type: "paragraph" },
+						],
+					},
+				],
+			},
+		],
+	});
+	let cursorPos = -1;
+	editor.state.doc.descendants((node, pos, parent) => {
+		if (
+			parent?.type.name === "listItem" &&
+			node.isTextblock &&
+			node.content.size === 0
+		) {
+			cursorPos = pos + 1;
+		}
+	});
+	editor.commands.setTextSelection(cursorPos);
+	keydown(editor, "Enter");
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	const items = doc.content[0].content;
+	expect(items).toHaveLength(2);
+	expect(items[0].content[0]).toMatchObject({ type: "subpage" });
+	expect(items[1].content).toEqual([{ type: "paragraph" }]);
+	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
 	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
 });

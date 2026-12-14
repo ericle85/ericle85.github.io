@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import Suggestion, {
 	exitSuggestion,
 	type SuggestionProps,
@@ -88,6 +89,35 @@ export function slashItems(currentSlug: string): SlashItem[] {
 				const after = pos + 1;
 				if (!editor.state.doc.nodeAt(after)?.isTextblock) {
 					editor.chain().insertContentAt(after, { type: "paragraph" }).run();
+				}
+				const $after = editor.state.doc.resolve(after);
+				let liDepth = -1;
+				for (let depth = $after.depth; depth > 0; depth -= 1) {
+					if ($after.node(depth).type.name === "listItem") {
+						liDepth = depth;
+						break;
+					}
+				}
+				const li = liDepth > 0 ? $after.node(liDepth) : null;
+				if (
+					li &&
+					li.childCount === 2 &&
+					li.firstChild?.type.name === "subpage" &&
+					li.lastChild?.type.name === "paragraph" &&
+					li.lastChild.content.size === 0
+				) {
+					const caretLine = li.lastChild.type;
+					editor.commands.command(({ tr, dispatch }) => {
+						const liPos = $after.before(liDepth);
+						tr.delete(liPos + 2, liPos + 4);
+						tr.insert(liPos + 2, li.type.create(null, [caretLine.create()]));
+						if (dispatch) {
+							tr.setSelection(TextSelection.near(tr.doc.resolve(liPos + 4)));
+							dispatch(tr);
+						}
+						return true;
+					});
+					return;
 				}
 				editor.commands.setTextSelection(after + 1);
 			},
