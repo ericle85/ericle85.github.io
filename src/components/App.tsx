@@ -1,6 +1,5 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import {
 	type RefObject,
 	useEffect,
@@ -9,6 +8,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { insertBlockAtTop } from "../lib/editor";
+import { baseExtensions } from "../lib/extensions";
 import { breadcrumbTrail } from "../lib/nav";
 import { navigate, useSlug } from "../lib/router";
 import {
@@ -20,27 +20,8 @@ import {
 	setTitle,
 	subscribe,
 } from "../lib/store";
-import { Divider } from "./blocks/divider";
 import { GhostText } from "./blocks/ghost-text";
-import { Header } from "./blocks/header";
-import { ListItem } from "./blocks/list";
-import { Subpage } from "./blocks/subpage";
-import { Text } from "./blocks/text";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
-
-const baseExtensions = [
-	StarterKit.configure({
-		paragraph: false,
-		heading: false,
-		listItem: false,
-		horizontalRule: false,
-	}),
-	Text,
-	Header,
-	ListItem,
-	Divider,
-	Subpage,
-];
 
 type PageState = { slug: string; doc: JSONContent };
 

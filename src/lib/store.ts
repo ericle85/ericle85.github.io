@@ -27,6 +27,11 @@ export function getManifest(): ManifestEntry[] {
 	return manifest;
 }
 
+export function setManifest(entries: ManifestEntry[]): void {
+	manifest = entries;
+	notify();
+}
+
 export function getTitle(slug: string): string {
 	return manifest.find((entry) => entry.slug === slug)?.title ?? slug;
 }

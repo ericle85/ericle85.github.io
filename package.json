@@ -9,6 +9,7 @@
 		"typecheck": "tsc --noEmit",
 		"test": "bun test",
 		"lint": "biome check .",
+		"site": "bun harness/site.ts",
 		"format": "biome check --write ."
 	},
 	"dependencies": {
