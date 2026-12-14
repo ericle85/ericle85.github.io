@@ -2,7 +2,7 @@
 import { cpSync, existsSync, rmSync, statSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { JSONContent } from "@tiptap/core";
 import type { ManifestEntry } from "../src/lib/nav";
 import * as store from "../src/lib/store";
@@ -58,6 +58,7 @@ function ensureSandbox(): void {
 }
 
 function assertSlug(slug: string): void {
+	if (slug === "index") throw new Error("reserved slug: index");
 	if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(slug)) {
 		throw new Error(`invalid slug: ${slug}`);
 	}
@@ -161,8 +162,8 @@ async function cmdList(): Promise<void> {
 }
 
 async function cmdNew(slug: string, flags: Flags): Promise<void> {
-	ensureSandbox();
 	assertSlug(slug);
+	ensureSandbox();
 	const manifest = await readManifest();
 	if (manifest.some((entry) => entry.slug === slug)) {
 		throw new Error(`page already exists: ${slug}`);
@@ -218,8 +219,8 @@ async function cmdBlockAdd(
 	target: string,
 	flags: Flags,
 ): Promise<void> {
-	ensureSandbox();
 	assertSlug(slug);
+	ensureSandbox();
 	const doc = await readDoc(slug);
 	if (!doc) throw new Error(`no such page: ${slug}`);
 	const json = flag(flags, "json");
@@ -312,8 +313,14 @@ async function cmdCheck(): Promise<void> {
 		editor.destroy();
 	}
 
-	for (const file of await readdir(SANDBOX_PAGES)) {
-		if (!file.endsWith(".json") || file === "index.json") continue;
+	for (const entry of await readdir(SANDBOX_PAGES, {
+		recursive: true,
+		withFileTypes: true,
+	})) {
+		if (!entry.name.endsWith(".json")) continue;
+		if (!entry.isFile() && !entry.isSymbolicLink()) continue;
+		const file = relative(SANDBOX_PAGES, join(entry.parentPath, entry.name));
+		if (file === "index.json") continue;
 		const slug = file.slice(0, -5);
 		if (!slugs.has(slug)) {
 			issues.push(`orphan page file "${file}" is not in the manifest`);
@@ -515,8 +522,8 @@ async function cmdRun(
 	const browser = await launchBrowser();
 	const frames: Frame[] = [];
 	let frameDir = "";
-	if (video) frameDir = await mkdtemp(join(tmpdir(), "site-frames-"));
 	try {
+		if (video) frameDir = await mkdtemp(join(tmpdir(), "site-frames-"));
 		await browser.navigate(url);
 		if (video) {
 			await browser.startScreencast(async (jpeg, at) => {
@@ -535,8 +542,11 @@ async function cmdRun(
 			console.log(`video ${video} (${frames.length} frames)`);
 		}
 	} finally {
-		await browser.close();
-		if (frameDir) await rm(frameDir, { recursive: true, force: true });
+		try {
+			await browser.close();
+		} finally {
+			if (frameDir) await rm(frameDir, { recursive: true, force: true });
+		}
 	}
 }
 

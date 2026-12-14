@@ -16,6 +16,8 @@ type Pending = {
 	reject: (error: Error) => void;
 };
 
+const COMMAND_TIMEOUT_MS = 15_000;
+
 const KEY_DEFINITIONS: Record<
 	string,
 	{ key: string; code: string; keyCode: number; text?: string }
@@ -129,24 +131,49 @@ export async function launchBrowser(): Promise<Browser> {
 	}
 
 	const ws = new WebSocket(target.webSocketDebuggerUrl);
-	await new Promise<void>((resolve, reject) => {
-		ws.onopen = () => resolve();
-		ws.onerror = () => reject(new Error("websocket connect to tab failed"));
-	});
+	const dispose = async () => {
+		proc.kill();
+		await proc.exited;
+		await rm(userDataDir, { recursive: true, force: true });
+	};
+	try {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		await new Promise<void>((resolve, reject) => {
+			const fail = () => reject(new Error("websocket connect to tab failed"));
+			ws.onopen = () => resolve();
+			ws.onerror = fail;
+			ws.onclose = fail;
+			timer = setTimeout(fail, COMMAND_TIMEOUT_MS);
+		}).finally(() => clearTimeout(timer));
+		return await attachBrowser(ws, dispose);
+	} catch (error) {
+		ws.close();
+		await dispose();
+		throw error;
+	}
+}
 
+export async function attachBrowser(
+	ws: WebSocket,
+	dispose: () => Promise<void>,
+): Promise<Browser> {
 	let nextId = 1;
 	const pending = new Map<number, Pending>();
-	const eventHandlers = new Map<
-		string,
-		Set<(params: Record<string, unknown>) => void>
-	>();
+	let onScreencastFrame:
+		| ((params: Record<string, unknown>) => void)
+		| undefined;
+	const disconnect = () => {
+		for (const entry of pending.values()) {
+			entry.reject(new Error("browser websocket disconnected"));
+		}
+	};
+	ws.onclose = disconnect;
+	ws.onerror = disconnect;
 	ws.onmessage = (event) => {
 		const message = JSON.parse(String(event.data)) as CdpMessage;
 		if (message.id === undefined) {
-			if (message.method) {
-				for (const handler of eventHandlers.get(message.method) ?? []) {
-					handler(message.params ?? {});
-				}
+			if (message.method === "Page.screencastFrame") {
+				onScreencastFrame?.(message.params ?? {});
 			}
 			return;
 		}
@@ -160,24 +187,38 @@ export async function launchBrowser(): Promise<Browser> {
 	const send = (
 		method: string,
 		params: Record<string, unknown> = {},
+		timeoutMs = COMMAND_TIMEOUT_MS,
 	): Promise<Record<string, unknown>> => {
-		const id = nextId;
-		nextId += 1;
-		ws.send(JSON.stringify({ id, method, params }));
+		const id = nextId++;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		return new Promise<Record<string, unknown>>((resolve, reject) => {
+			if (ws.readyState !== WebSocket.OPEN) {
+				throw new Error("browser websocket disconnected");
+			}
+			timer = setTimeout(
+				() => reject(new Error(`browser command timed out: ${method}`)),
+				timeoutMs,
+			);
 			pending.set(id, {
 				resolve: (value) => resolve((value ?? {}) as Record<string, unknown>),
 				reject,
 			});
+			ws.send(JSON.stringify({ id, method, params }));
+		}).finally(() => {
+			clearTimeout(timer);
+			pending.delete(id);
 		});
 	};
 
-	const evalJs = async (expression: string): Promise<unknown> => {
-		const result = await send("Runtime.evaluate", {
-			expression,
-			returnByValue: true,
-			awaitPromise: true,
-		});
+	const evalJs = async (
+		expression: string,
+		timeoutMs?: number,
+	): Promise<unknown> => {
+		const result = await send(
+			"Runtime.evaluate",
+			{ expression, returnByValue: true, awaitPromise: true },
+			timeoutMs,
+		);
 		const details = result.exceptionDetails as
 			| { exception?: { description?: string }; text?: string }
 			| undefined;
@@ -198,13 +239,22 @@ export async function launchBrowser(): Promise<Browser> {
 		mobile: false,
 	});
 
+	let frameQueue = Promise.resolve();
+	let frameFailure: { error: unknown } | undefined;
+
 	return {
 		async navigate(url: string) {
-			await send("Page.navigate", { url });
-			const deadline = Date.now() + 15_000;
+			const { errorText } = await send("Page.navigate", { url });
+			if (typeof errorText === "string" && errorText) {
+				throw new Error(`could not navigate to ${url}: ${errorText}`);
+			}
+			const deadline = Date.now() + COMMAND_TIMEOUT_MS;
 			while (Date.now() < deadline) {
-				await sleep(100);
-				const state = await evalJs("document.readyState");
+				await sleep(Math.min(100, Math.max(0, deadline - Date.now())));
+				const state = await evalJs(
+					"document.readyState",
+					deadline - Date.now(),
+				);
 				if (state === "complete") return;
 			}
 			throw new Error(`page did not finish loading: ${url}`);
@@ -246,33 +296,42 @@ export async function launchBrowser(): Promise<Browser> {
 			await send("Input.insertText", { text });
 		},
 		async startScreencast(onFrame) {
-			const handlers =
-				eventHandlers.get("Page.screencastFrame") ??
-				new Set<(params: Record<string, unknown>) => void>();
-			eventHandlers.set("Page.screencastFrame", handlers);
-			let queue: Promise<void> = Promise.resolve();
-			handlers.add((params) => {
-				queue = queue.then(async () => {
-					await send("Page.screencastFrameAck", {
-						sessionId: params.sessionId,
+			if (onScreencastFrame) {
+				throw new Error("screencast already started");
+			}
+			frameFailure = undefined;
+			onScreencastFrame = (params) => {
+				const at = Date.now();
+				frameQueue = frameQueue
+					.then(async () => {
+						await send("Page.screencastFrameAck", {
+							sessionId: params.sessionId,
+						});
+						if (!frameFailure) {
+							await onFrame(Buffer.from(params.data as string, "base64"), at);
+						}
+					})
+					.catch((error: unknown) => {
+						frameFailure ??= { error };
 					});
-					await onFrame(
-						Buffer.from(params.data as string, "base64"),
-						Date.now(),
-					);
-				});
-			});
+			};
 			await send("Page.startScreencast", {
 				format: "jpeg",
 				quality: 80,
 				maxWidth: 1280,
 				maxHeight: 900,
 				everyNthFrame: 1,
+			}).catch((error: unknown) => {
+				onScreencastFrame = undefined;
+				throw error;
 			});
 		},
 		async stopScreencast() {
-			await send("Page.stopScreencast");
-			eventHandlers.delete("Page.screencastFrame");
+			await send("Page.stopScreencast").finally(() => {
+				onScreencastFrame = undefined;
+				return frameQueue;
+			});
+			if (frameFailure) throw frameFailure.error;
 		},
 		async press(key: string) {
 			const definition = KEY_DEFINITIONS[key];
@@ -297,9 +356,10 @@ export async function launchBrowser(): Promise<Browser> {
 			while (Date.now() < deadline) {
 				const found = await evalJs(
 					`Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+					deadline - Date.now(),
 				);
 				if (found) return;
-				await sleep(100);
+				await sleep(Math.min(100, Math.max(0, deadline - Date.now())));
 			}
 			throw new Error(`timed out waiting for ${selector}`);
 		},
@@ -310,9 +370,11 @@ export async function launchBrowser(): Promise<Browser> {
 			await Bun.write(file, Buffer.from(data, "base64"));
 		},
 		async close() {
+			onScreencastFrame = undefined;
+			disconnect();
 			ws.close();
-			proc.kill();
-			await rm(userDataDir, { recursive: true, force: true });
+			await frameQueue;
+			await dispose();
 		},
 	};
 }

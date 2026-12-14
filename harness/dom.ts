@@ -71,6 +71,9 @@ export async function renderDoc(
 
 export function validateDoc(editor: Editor, doc: JSONContent): void {
 	const node = editor.schema.nodeFromJSON(doc);
+	if (node.type !== editor.schema.topNodeType) {
+		throw new Error(`expected "${editor.schema.topNodeType.name}" at the root`);
+	}
 	const visit = (current: PMNode): void => {
 		if (!current.type.validContent(current.content)) {
 			throw new Error(`invalid content inside "${current.type.name}"`);
