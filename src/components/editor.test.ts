@@ -39,8 +39,13 @@ const { default: StarterKit } = await import("@tiptap/starter-kit");
 const { isSlashMenuOpen, registerSlashMenu, slashItems } = await import(
 	"./slash-menu"
 );
-const { Subpage } = await import("./subpage");
+const { Subpage } = await import("./blocks/subpage");
+const { Text } = await import("./blocks/text");
+const { Header } = await import("./blocks/header");
+const { ListItem } = await import("./blocks/list");
+const { Divider } = await import("./blocks/divider");
 const { GhostText } = await import("./ghost-text");
+const { Block } = await import("./blocks/block");
 const store = await import("../lib/store");
 
 function makeEditor(): InstanceType<typeof Editor> {
@@ -48,7 +53,20 @@ function makeEditor(): InstanceType<typeof Editor> {
 	domDocument.body.appendChild(element);
 	return new Editor({
 		element,
-		extensions: [StarterKit, Subpage, GhostText],
+		extensions: [
+			StarterKit.configure({
+				paragraph: false,
+				heading: false,
+				listItem: false,
+				horizontalRule: false,
+			}),
+			Text,
+			Header,
+			ListItem,
+			Divider,
+			Subpage,
+			GhostText,
+		],
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	});
 }
@@ -196,6 +214,116 @@ test("ghost text only shows in the empty block with the cursor", () => {
 	expect(dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
 		"Press / to insert blocks",
 	);
+	editor.destroy();
+});
+
+test("list items can hold a subpage as their content", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [{ type: "subpage", attrs: { slug: "home" } }],
+					},
+				],
+			},
+		],
+	});
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(doc.content[0].content[0].content[0]).toEqual({
+		type: "subpage",
+		attrs: { slug: "home" },
+	});
+	editor.destroy();
+});
+
+test("subpage slash action inside an empty list item makes it the item content", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{
+								type: "paragraph",
+								content: [{ type: "text", text: "one" }],
+							},
+						],
+					},
+					{ type: "listItem", content: [{ type: "paragraph" }] },
+				],
+			},
+		],
+	});
+	registerSlashMenu(editor, "home");
+	const positions: number[] = [];
+	editor.state.doc.descendants((node, pos, parent) => {
+		if (
+			parent?.type.name === "listItem" &&
+			node.isTextblock &&
+			node.content.size === 0
+		) {
+			positions.push(pos + 1);
+		}
+	});
+	expect(positions).toHaveLength(1);
+	const [emptyItemPos] = positions as [number];
+	editor.commands.setTextSelection(emptyItemPos);
+	const subpageItem = slashItems("home").find((item) => item.id === "subpage");
+	subpageItem?.action(editor);
+	const items = JSON.parse(JSON.stringify(editor.getJSON())).content[0].content;
+	expect(items[0].content[0].type).toBe("paragraph");
+	expect(items[1].content[0]).toMatchObject({ type: "subpage" });
+	expect(items[1].content[1]).toEqual({ type: "paragraph" });
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+test("ghost text uses the block's ghostText property", () => {
+	const Note = Block.extend({
+		name: "note",
+		content: "inline*",
+		ghostText: "Write a note",
+		parseHTML() {
+			return [{ tag: "aside" }];
+		},
+		renderHTML({ HTMLAttributes }) {
+			return ["aside", HTMLAttributes, 0];
+		},
+	});
+	const element = domDocument.createElement("div");
+	domDocument.body.appendChild(element);
+	const editor = new Editor({
+		element,
+		extensions: [
+			StarterKit.configure({
+				paragraph: false,
+				heading: false,
+				listItem: false,
+				horizontalRule: false,
+			}),
+			Text,
+			Header,
+			ListItem,
+			Divider,
+			Subpage,
+			Note,
+			GhostText,
+		],
+		content: { type: "doc", content: [{ type: "note" }] },
+	});
+	editor.commands.setTextSelection(1);
+	expect(
+		editor.view.dom.querySelector("aside")?.getAttribute("data-ghost"),
+	).toBe("Write a note");
 	editor.destroy();
 });
 

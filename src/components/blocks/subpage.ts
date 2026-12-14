@@ -1,9 +1,8 @@
-import { Node } from "@tiptap/core";
-import { getTitle } from "../lib/store";
+import { getTitle } from "../../lib/store";
+import { Block } from "./block";
 
-export const Subpage = Node.create({
+export const Subpage = Block.extend({
 	name: "subpage",
-	group: "block",
 	atom: true,
 
 	addAttributes() {

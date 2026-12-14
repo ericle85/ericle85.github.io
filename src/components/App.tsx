@@ -13,9 +13,27 @@ import {
 	setTitle,
 	subscribe,
 } from "../lib/store";
+import { Divider } from "./blocks/divider";
+import { Header } from "./blocks/header";
+import { ListItem } from "./blocks/list";
+import { Subpage } from "./blocks/subpage";
+import { Text } from "./blocks/text";
 import { GhostText } from "./ghost-text";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
-import { Subpage } from "./subpage";
+
+const baseExtensions = [
+	StarterKit.configure({
+		paragraph: false,
+		heading: false,
+		listItem: false,
+		horizontalRule: false,
+	}),
+	Text,
+	Header,
+	ListItem,
+	Divider,
+	Subpage,
+];
 
 type PageState = { slug: string; doc: JSONContent };
 
@@ -31,9 +49,7 @@ function PageEditor({
 	onChange: (doc: JSONContent) => void;
 }) {
 	const editor = useEditor({
-		extensions: editable
-			? [StarterKit, Subpage, GhostText]
-			: [StarterKit, Subpage],
+		extensions: editable ? [...baseExtensions, GhostText] : baseExtensions,
 		content: doc,
 		editable,
 		onUpdate: ({ editor }) => onChange(editor.getJSON()),

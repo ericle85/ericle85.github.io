@@ -1,6 +1,18 @@
 import { Extension } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { BlockGhostText } from "./blocks/block";
+
+function blockGhost(node: PMNode, parent: PMNode | null): string {
+	const ghostText = (node.type.spec as { ghostText?: BlockGhostText })
+		.ghostText;
+	if (typeof ghostText === "function") return ghostText(node, parent);
+	if (ghostText) return ghostText;
+	if (node.type.name === "heading") return `Heading ${node.attrs.level}`;
+	if (parent?.type.name === "listItem") return "List";
+	return "Press / to insert blocks";
+}
 
 export const GhostText = Extension.create({
 	name: "ghostText",
@@ -21,17 +33,9 @@ export const GhostText = Extension.create({
 								selection.$from.pos > pos + node.nodeSize
 							)
 								return;
-							let ghost: string;
-							if (node.type.name === "heading") {
-								ghost = `Heading ${node.attrs.level}`;
-							} else if (parent?.type.name === "listItem") {
-								ghost = "List";
-							} else {
-								ghost = "Press / to insert blocks";
-							}
 							decorations.push(
 								Decoration.node(pos, pos + node.nodeSize, {
-									"data-ghost": ghost,
+									"data-ghost": blockGhost(node, parent),
 								}),
 							);
 						});
