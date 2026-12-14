@@ -47,6 +47,7 @@ const { Divider } = await import("./blocks/divider");
 const { GhostText } = await import("./blocks/ghost-text");
 const { Block } = await import("./blocks/block");
 const store = await import("../lib/store");
+const { insertBlockAtTop } = await import("../lib/editor");
 
 function makeEditor(): InstanceType<typeof Editor> {
 	const element = domDocument.createElement("div");
@@ -324,6 +325,30 @@ test("ghost text uses the block's ghostText property", () => {
 	expect(
 		editor.view.dom.querySelector("aside")?.getAttribute("data-ghost"),
 	).toBe("Write a note");
+	editor.destroy();
+});
+
+test("insertBlockAtTop pushes existing blocks down and puts the cursor in the new block", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "heading",
+				attrs: { level: 1 },
+				content: [{ type: "text", text: "Old top" }],
+			},
+			{ type: "paragraph" },
+		],
+	});
+	insertBlockAtTop(editor);
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(doc.content[0]).toEqual({ type: "paragraph" });
+	expect(doc.content[1].type).toBe("heading");
+	expect(doc.content[1].content[0].text).toBe("Old top");
+	expect(doc.content[2].type).toBe("paragraph");
+	expect(editor.state.selection.from).toBe(1);
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
 });
 

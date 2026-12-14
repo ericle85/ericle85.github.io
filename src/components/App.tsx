@@ -1,7 +1,14 @@
-import type { JSONContent } from "@tiptap/core";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+	type RefObject,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { insertBlockAtTop } from "../lib/editor";
 import { breadcrumbTrail } from "../lib/nav";
 import { navigate, useSlug } from "../lib/router";
 import {
@@ -14,11 +21,11 @@ import {
 	subscribe,
 } from "../lib/store";
 import { Divider } from "./blocks/divider";
+import { GhostText } from "./blocks/ghost-text";
 import { Header } from "./blocks/header";
 import { ListItem } from "./blocks/list";
 import { Subpage } from "./blocks/subpage";
 import { Text } from "./blocks/text";
-import { GhostText } from "./blocks/ghost-text";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 
 const baseExtensions = [
@@ -42,11 +49,13 @@ function PageEditor({
 	doc,
 	editable,
 	onChange,
+	editorRef,
 }: {
 	slug: string;
 	doc: JSONContent;
 	editable: boolean;
 	onChange: (doc: JSONContent) => void;
+	editorRef: RefObject<Editor | null>;
 }) {
 	const editor = useEditor({
 		extensions: editable ? [...baseExtensions, GhostText] : baseExtensions,
@@ -59,6 +68,13 @@ function PageEditor({
 		registerSlashMenu(editor, slug);
 	}, [editor, slug]);
 
+	useEffect(() => {
+		editorRef.current = editor;
+		return () => {
+			editorRef.current = null;
+		};
+	}, [editor, editorRef]);
+
 	return <EditorContent editor={editor} />;
 }
 
@@ -68,6 +84,7 @@ export default function App() {
 	const [page, setPage] = useState<PageState | null>(null);
 	const [notFound, setNotFound] = useState(false);
 	const [editing, setEditing] = useState(false);
+	const editorRef = useRef<Editor | null>(null);
 
 	useEffect(() => {
 		setEditing(false);
@@ -171,6 +188,19 @@ export default function App() {
 							placeholder="New page"
 							aria-label="Page title"
 							onChange={(event) => setTitle(slug, event.target.value)}
+							onKeyDown={(event) => {
+								if (
+									event.key !== "Enter" ||
+									event.shiftKey ||
+									event.metaKey ||
+									event.ctrlKey ||
+									event.altKey ||
+									event.nativeEvent.isComposing
+								)
+									return;
+								event.preventDefault();
+								if (editorRef.current) insertBlockAtTop(editorRef.current);
+							}}
 						/>
 					) : (
 						<h1 className="page-title">{title}</h1>
@@ -180,6 +210,7 @@ export default function App() {
 						slug={slug}
 						doc={page.doc}
 						editable={editing}
+						editorRef={editorRef}
 						onChange={(doc) => {
 							setDoc(slug, doc);
 							setPage({ slug, doc });
