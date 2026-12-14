@@ -77,9 +77,17 @@ h1.page-title:empty::before {
 	outline: none;
 }
 
+.ProseMirror [data-ghost] {
+	position: relative;
+}
+
 .ProseMirror [data-ghost]::before {
 	content: attr(data-ghost);
 	color: #9b9a97;
+	position: absolute;
+	left: 0;
+	top: 0;
+	pointer-events: none;
 }
 
 .ProseMirror h1 {

@@ -1,5 +1,5 @@
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 export const GhostText = Extension.create({
@@ -10,10 +10,17 @@ export const GhostText = Extension.create({
 			new Plugin({
 				key: new PluginKey("ghostText"),
 				props: {
-					decorations: ({ doc }) => {
+					decorations: ({ doc, selection }) => {
+						if (!(selection instanceof TextSelection))
+							return DecorationSet.empty;
 						const decorations: Decoration[] = [];
 						doc.descendants((node, pos, parent) => {
 							if (!node.isTextblock || node.content.size > 0) return;
+							if (
+								selection.$from.pos < pos ||
+								selection.$from.pos > pos + node.nodeSize
+							)
+								return;
 							let ghost: string;
 							if (node.type.name === "heading") {
 								ghost = `Heading ${node.attrs.level}`;

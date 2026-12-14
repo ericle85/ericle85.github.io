@@ -145,7 +145,7 @@ test("escape closes the menu without leaking to window listeners", async () => {
 	editor.destroy();
 });
 
-test("empty blocks get ghost text that clears when typed and returns when emptied", () => {
+test("ghost text only shows in the empty block with the cursor", () => {
 	const editor = makeEditor();
 	editor.commands.setContent({
 		type: "doc",
@@ -164,20 +164,35 @@ test("empty blocks get ghost text that clears when typed and returns when emptie
 		],
 	});
 	const dom = editor.view.dom;
+	const positions: number[] = [];
+	editor.state.doc.descendants((node, pos) => {
+		if (node.isTextblock && node.content.size === 0) positions.push(pos + 1);
+	});
+	expect(positions.length).toBeGreaterThanOrEqual(5);
+	const [pPos, h1Pos, , ulPos] = positions as [number, number, number, number];
+
+	editor.commands.setTextSelection(pPos);
 	expect(dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
 		"Press / to insert blocks",
 	);
-	expect(dom.querySelector("h1")?.getAttribute("data-ghost")).toBe("Heading 1");
-	expect(dom.querySelector("h3")?.getAttribute("data-ghost")).toBe("Heading 3");
-	expect(dom.querySelector("ul li p")?.getAttribute("data-ghost")).toBe("List");
-	expect(dom.querySelector("ol li p")?.getAttribute("data-ghost")).toBe("List");
+	expect(dom.querySelector("h1")?.hasAttribute("data-ghost")).toBe(false);
+	expect(dom.querySelector("h3")?.hasAttribute("data-ghost")).toBe(false);
+	expect(dom.querySelector("ul li p")?.hasAttribute("data-ghost")).toBe(false);
+	expect(dom.querySelector("ol li p")?.hasAttribute("data-ghost")).toBe(false);
 
-	editor.commands.setTextSelection(1);
+	editor.commands.setTextSelection(h1Pos);
+	expect(dom.querySelector("h1")?.getAttribute("data-ghost")).toBe("Heading 1");
+	expect(dom.querySelector("p")?.hasAttribute("data-ghost")).toBe(false);
+
+	editor.commands.setTextSelection(ulPos);
+	expect(dom.querySelector("ul li p")?.getAttribute("data-ghost")).toBe("List");
+	expect(dom.querySelector("ol li p")?.hasAttribute("data-ghost")).toBe(false);
+
+	editor.commands.setTextSelection(pPos);
 	editor.commands.insertContent("Hi");
 	expect(dom.querySelector("p")?.hasAttribute("data-ghost")).toBe(false);
-	expect(dom.querySelector("ul li p")?.getAttribute("data-ghost")).toBe("List");
 
-	editor.commands.deleteRange({ from: 1, to: 3 });
+	editor.commands.deleteRange({ from: pPos, to: pPos + 2 });
 	expect(dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
 		"Press / to insert blocks",
 	);
