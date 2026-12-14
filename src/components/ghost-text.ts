@@ -3,15 +3,25 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { BlockGhostText } from "./blocks/block";
+import { headerGhostText } from "./blocks/header";
+import { listGhostText } from "./blocks/list";
+import { textGhostText } from "./blocks/text";
 
-function blockGhost(node: PMNode, parent: PMNode | null): string {
-	const ghostText = (node.type.spec as { ghostText?: BlockGhostText })
+const blockGhostTexts: Record<string, BlockGhostText> = {
+	paragraph: textGhostText,
+	heading: headerGhostText,
+	listItem: listGhostText,
+};
+
+function blockGhost(node: PMNode, parent: PMNode | null): string | null {
+	const specGhost = (node.type.spec as { ghostText?: BlockGhostText })
 		.ghostText;
+	const ghostText =
+		specGhost ??
+		(parent && blockGhostTexts[parent.type.name]) ??
+		blockGhostTexts[node.type.name];
 	if (typeof ghostText === "function") return ghostText(node, parent);
-	if (ghostText) return ghostText;
-	if (node.type.name === "heading") return `Heading ${node.attrs.level}`;
-	if (parent?.type.name === "listItem") return "List";
-	return "Press / to insert blocks";
+	return ghostText ?? null;
 }
 
 export const GhostText = Extension.create({
@@ -33,9 +43,11 @@ export const GhostText = Extension.create({
 								selection.$from.pos > pos + node.nodeSize
 							)
 								return;
+							const ghost = blockGhost(node, parent);
+							if (ghost === null) return;
 							decorations.push(
 								Decoration.node(pos, pos + node.nodeSize, {
-									"data-ghost": blockGhost(node, parent),
+									"data-ghost": ghost,
 								}),
 							);
 						});
