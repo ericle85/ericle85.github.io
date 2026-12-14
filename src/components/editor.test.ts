@@ -44,7 +44,7 @@ const { Text } = await import("./blocks/text");
 const { Header } = await import("./blocks/header");
 const { ListItem } = await import("./blocks/list");
 const { Divider } = await import("./blocks/divider");
-const { GhostText } = await import("./ghost-text");
+const { GhostText } = await import("./blocks/ghost-text");
 const { Block } = await import("./blocks/block");
 const store = await import("../lib/store");
 

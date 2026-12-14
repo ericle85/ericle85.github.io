@@ -2,10 +2,10 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { BlockGhostText } from "./blocks/block";
-import { headerGhostText } from "./blocks/header";
-import { listGhostText } from "./blocks/list";
-import { textGhostText } from "./blocks/text";
+import type { BlockGhostText } from "./block";
+import { headerGhostText } from "./header";
+import { listGhostText } from "./list";
+import { textGhostText } from "./text";
 
 const blockGhostTexts: Record<string, BlockGhostText> = {
 	paragraph: textGhostText,

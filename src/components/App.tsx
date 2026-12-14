@@ -18,7 +18,7 @@ import { Header } from "./blocks/header";
 import { ListItem } from "./blocks/list";
 import { Subpage } from "./blocks/subpage";
 import { Text } from "./blocks/text";
-import { GhostText } from "./ghost-text";
+import { GhostText } from "./blocks/ghost-text";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 
 const baseExtensions = [
