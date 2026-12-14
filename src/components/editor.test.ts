@@ -207,8 +207,11 @@ test("subpage slash action creates a page and inserts a reference", () => {
 	subpageItem?.action(editor);
 	const json = JSON.stringify(editor.getJSON());
 	expect(json).toContain('"subpage"');
-	const slug = JSON.parse(json).content[0].attrs.slug;
+	const doc = JSON.parse(json);
+	const slug = doc.content[0].attrs.slug;
 	expect(store.getDoc(slug)).toBeDefined();
 	expect(store.getTitle(slug)).toBe("Untitled");
+	expect(doc.content[1]).toEqual({ type: "paragraph" });
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
 });

@@ -17,8 +17,8 @@ Notion-style page editor for editing and publishing my portfolio site.
 - Repo is the database.
 - One JSON file per page (`pages/home.json`, etc.).
 - Each page stores **Tiptap's native doc JSON** (nested ProseMirror doc: `{type:"doc", content:[...]}`). No custom block schema, no translation layer.
-- The renderer walks the doc tree and renders it; `/subpage` is a custom node within the doc holding a page reference.
-- JSON fits the block model; Markdown fights nested blocks and `/subpage` links.
+- The renderer walks the doc tree and renders it; `/page` is a custom node within the doc holding a page reference.
+- JSON fits the block model; Markdown fights nested blocks and `/page` links.
 
 ### Routing
 - **Flat slug routes**: home = `/`, every page = `/{slug}` (e.g. `/about`, `/projects`).
@@ -27,11 +27,11 @@ Notion-style page editor for editing and publishing my portfolio site.
 - **Deep links / refresh**: GitHub Pages has no SPA fallback, so ship a `404.html` that is the SPA shell — it loads, reads the pathname, fetches the right JSON. Zero-backend pattern.
 
 ### Navigation & discovery
-- **No sidebar.** Navigation is purely link-based: the homepage is the hub and links to pages; pages link to subpages via `/subpage` nodes.
+- **No sidebar.** Navigation is purely link-based: the homepage is the hub and links to pages; pages link to subpages via `/page` nodes.
 - **Breadcrumbs at the top of each page** (`Home / Projects / Project A`) for up-navigation.
 - **Manifest** (`pages/index.json`): flat registry `{slug, title, parent}`. The `parent` pointer exists ONLY to compute the breadcrumb chain — no tree is ever rendered.
 - **Viewing needs no auth**: manifest + page JSON are public static files; visitors browse without a token.
-- `/subpage` appends a manifest entry and inserts a reference node.
+- `/page` appends a manifest entry and inserts a reference node.
 
 ### Content source
 - **Runtime fetch** of `pages/*.json` — editor and viewer share one source. No build step.
@@ -39,7 +39,7 @@ Notion-style page editor for editing and publishing my portfolio site.
 
 ### Editing
 - Edit mode in the browser, page becomes a Notion-like block editor.
-- Slash commands: `/subpage` creates a new blank page and inserts an autolinking reference; link text can be renamed later. Other block types (headings, text, etc.) follow the same pattern.
+- Slash commands: `/page` creates a new blank page and inserts an autolinking reference; link text can be renamed later. Other block types (headings, text, etc.) follow the same pattern.
 
 ### Publishing
 - Single "Publish" button. Flow:
@@ -54,7 +54,7 @@ Notion-style page editor for editing and publishing my portfolio site.
 ## Performance principles (Linear-snappy)
 - Optimistic UI: edits instant in memory, publish syncs in background, errors surfaced only on failure.
 - Local-first: all editing in ProseMirror/Tiptap state; GitHub API only hit on publish.
-- Prefetch: hover/focus a `/subpage` link → prefetch that page's JSON.
+- Prefetch: hover/focus a `/page` link → prefetch that page's JSON.
 - Keyboard-first: `/` commands, `Cmd+S` publish, arrow navigation.
 - Minimal re-renders: isolate editor state, memoize page lists.
 
@@ -63,7 +63,7 @@ Notion-style page editor for editing and publishing my portfolio site.
 
 ## Editor
 - **Decision: Tiptap** (free MIT core). We add the Notion-like pieces ourselves on top.
-- Key insight: don't invent a custom block schema. Store whatever the editor serializes (Tiptap doc JSON) as the page JSON. `/subpage` becomes a custom node storing a page reference; the publish flow creates the new page file from it.
+- Key insight: don't invent a custom block schema. Store whatever the editor serializes (Tiptap doc JSON) as the page JSON. `/page` becomes a custom node storing a page reference; the publish flow creates the new page file from it.
 - Rejected alternatives:
   - **BlockNote**: free, slash menu + drag handle built in — the lazy path, but less control. Revisit only if DIY drag handle/slash menu proves painful.
   - **Plate**: ProseMirror-based, open-source Notion-style example.
@@ -76,11 +76,11 @@ Notion-style page editor for editing and publishing my portfolio site.
   - The edit-mode Escape handler in `App.tsx` is a **capture-phase** `window` keydown listener. Tiptap's suggestion `onExit` fires synchronously inside PM's bubble-phase keydown, so a bubble-phase listener would see the menu already closed and exit editing on the same Escape that should only close the menu.
 
 ### Custom pieces to build on Tiptap
-1. Slash menu on `@tiptap/suggestion` (text, heading, list, quote, `/subpage`, ...).
+1. Slash menu on `@tiptap/suggestion` (text, heading, list, quote, `/page`, ...).
 2. Drag handle for block reordering (hand-rolled, or copy experiment source).
-3. `/subpage` custom node: stores page reference, renders as autolink, renameable.
+3. `/page` custom node: stores page reference, renders as autolink, renameable.
 4. Edit mode toggle + publish button UI.
-5. Page management: list/create/rename pages, resolve `/subpage` refs to page JSON.
+5. Page management: list/create/rename pages, resolve `/page` refs to page JSON.
 
 ### Auth (decided)
 - **Fine-grained PAT**: scoped to this one repo, `contents:write` only, with an expiration date (~90 days). Expiration is the key defense — a stolen expired token is worthless.
@@ -97,7 +97,7 @@ Notion-style page editor for editing and publishing my portfolio site.
 
 ## Next steps
 1. ✅ Scaffold project (Dec 13): Vite + React + TS + Tiptap 3 + Bun. `pages/index.json` manifest, one Tiptap doc JSON per page, flat-slug router with 404.html SPA fallback, breadcrumbs, view/edit toggle (✏️ button, Esc exits). Scripts: `bun dev`, `bun run build`, `bun test`, `bun run typecheck`.
-2. ✅ In-memory editing (Dec 13): in-memory store keeps edits across navigation; slash menu on `@tiptap/suggestion` (text, H1–H3, bullet/numbered list, quote, divider, `/subpage`); `/subpage` atom node — creates a page in memory (`untitled-N`, title "Untitled") and inserts an autolinking reference, click navigates; breadcrumbs update live via store subscription. All in memory: refresh loses unsaved edits until the publish flow lands. 11 tests incl. happy-dom editor smoke tests.
+2. ✅ In-memory editing (Dec 13): in-memory store keeps edits across navigation; slash menu on `@tiptap/suggestion` (text, H1–H3, bullet/numbered list, quote, divider, `/page`); `/page` atom node — creates a page in memory (`untitled-N`, title "Untitled") and inserts an autolinking reference, click navigates; breadcrumbs update live via store subscription. All in memory: refresh loses unsaved edits until the publish flow lands. 11 tests incl. happy-dom editor smoke tests.
 3. Publish flow increment: PAT input → sessionStorage; branch + commit + PR via GitHub API. Add the CSP meta tag here too (inject at build time so Vite dev isn't broken by the inline react-refresh script).
 4. Create the fine-grained PAT (GitHub settings → Developer settings), scoped + expiring (~90 days).
 5. Drag handle for block reordering (hand-rolled or copy experiment source).

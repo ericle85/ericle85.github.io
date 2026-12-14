@@ -73,6 +73,23 @@ export function slashItems(currentSlug: string): SlashItem[] {
 					.focus()
 					.insertContent({ type: "subpage", attrs: { slug: entry.slug } })
 					.run();
+
+				let pos = -1;
+				editor.state.doc.descendants((node, at) => {
+					if (
+						pos === -1 &&
+						node.type.name === "subpage" &&
+						node.attrs.slug === entry.slug
+					) {
+						pos = at;
+					}
+				});
+				if (pos === -1) return;
+				const after = pos + 1;
+				if (!editor.state.doc.nodeAt(after)?.isTextblock) {
+					editor.chain().insertContentAt(after, { type: "paragraph" }).run();
+				}
+				editor.commands.setTextSelection(after + 1);
 			},
 		},
 	];
