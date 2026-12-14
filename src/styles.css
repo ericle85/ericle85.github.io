@@ -14,9 +14,11 @@ body {
 }
 
 .breadcrumbs {
+	position: fixed;
+	top: 10px;
+	left: 14px;
 	font-size: 14px;
 	color: #9b9a97;
-	margin-bottom: 24px;
 }
 
 .breadcrumbs a {
