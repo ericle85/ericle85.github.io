@@ -180,7 +180,7 @@ function registerSelectionRect(editor: Editor): () => void {
         document.removeEventListener("mousemove", ctx.onMove);
         document.removeEventListener("mouseup", ctx.onUp);
         rect.remove();
-        clearHighlight(editor);
+        if (!editor.isDestroyed) { clearHighlight(editor); }
     };
 }
 

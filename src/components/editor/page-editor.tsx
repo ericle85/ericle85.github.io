@@ -1,5 +1,5 @@
 import type { Editor, JSONContent } from "@tiptap/core";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type UseEditorOptions } from "@tiptap/react";
 import { type ReactElement, type RefObject, useEffect } from "react";
 import { baseExtensions } from "../../lib/extensions";
 import { GhostText } from "../blocks/ghost-text";
@@ -39,12 +39,13 @@ function clearEditorRef(editorRef: RefObject<Editor | null>) {
 }
 
 function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorProps): ReactElement {
-    const editor = useEditor({
+    const options: UseEditorOptions = {
         extensions: extensionsFor(editable),
         content: doc,
         editable,
         onUpdate: ({ editor: live }) => onDocChange(live.getJSON()),
-    });
+    };
+    const editor = useEditor(options, [editable]);
 
     useEffect(() => {
         registerSlashMenu(editor, slug);
