@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "vite";
 import { type Browser, launchBrowser } from "../browser";
+import { encodeVideo } from "../site";
 
 type Page = { title: string; blocks: string[] };
 type State = {
@@ -353,7 +354,7 @@ function quint(command: "test" | "run", ...args: string[]) {
 	assert.equal(result.exitCode, 0, `Quint ${command} failed`);
 }
 
-async function main(paths: string[]) {
+async function main(paths: string[], video?: string) {
 	const dir = paths.length
 		? undefined
 		: await mkdtemp(join(tmpdir(), "page-quint-"));
@@ -386,10 +387,32 @@ async function main(paths: string[]) {
 		const { vite, url } = await serve();
 		try {
 			const browser = await launchBrowser();
+			const frames: { file: string; at: number }[] = [];
+			let frameDir = "";
 			try {
-				for (const path of files) await replay(browser, url, path);
+				if (video) frameDir = await mkdtemp(join(tmpdir(), "page-frames-"));
+				if (video) {
+					await browser.startScreencast(async (jpeg, at) => {
+						const file = join(
+							frameDir,
+							`frame-${String(frames.length).padStart(5, "0")}.jpg`,
+						);
+						await Bun.write(file, jpeg);
+						frames.push({ file, at });
+					});
+				}
+				try {
+					for (const path of files) await replay(browser, url, path);
+				} finally {
+					if (video) {
+						await browser.stopScreencast();
+						await encodeVideo(video, frames);
+						console.log(`video ${video} (${frames.length} frames)`);
+					}
+				}
 			} finally {
 				await browser.close();
+				if (frameDir) await rm(frameDir, { recursive: true, force: true });
 			}
 		} finally {
 			await vite.close();
@@ -402,4 +425,9 @@ async function main(paths: string[]) {
 	}
 }
 
-await main(Bun.argv.slice(2));
+const argv = Bun.argv.slice(2);
+const videoAt = argv.indexOf("--video");
+const video = videoAt >= 0 ? argv[videoAt + 1] : undefined;
+if (videoAt >= 0) argv.splice(videoAt, 2);
+
+await main(argv, video);

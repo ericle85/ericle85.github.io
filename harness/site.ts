@@ -484,7 +484,7 @@ async function runStep(browser: Browser, step: string): Promise<void> {
 
 type Frame = { file: string; at: number };
 
-async function encodeVideo(out: string, frames: Frame[]): Promise<void> {
+export async function encodeVideo(out: string, frames: Frame[]): Promise<void> {
 	const last = frames.at(-1);
 	if (!last) throw new Error("screencast captured no frames");
 	const lines: string[] = [];
