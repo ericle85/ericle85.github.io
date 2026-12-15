@@ -1,0 +1,213 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+
+const domWindow = new Window({
+	url: "http://localhost/",
+}) as unknown as Window & typeof globalThis;
+
+const domDocument = domWindow.document as unknown as Document;
+
+for (const [key, value] of Object.entries({
+	window: domWindow,
+	document: domDocument,
+	navigator: domWindow.navigator,
+	Element: domWindow.Element,
+	HTMLElement: domWindow.HTMLElement,
+	Text: domWindow.Text,
+	DocumentFragment: domWindow.DocumentFragment,
+	DOMRect: domWindow.DOMRect,
+	Node: domWindow.Node,
+	Event: domWindow.Event,
+	MouseEvent: domWindow.MouseEvent,
+	KeyboardEvent: domWindow.KeyboardEvent,
+})) {
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
+const { Editor } = await import("@tiptap/core");
+const { default: StarterKit } = await import("@tiptap/starter-kit");
+const { indentText, outdentText } = await import("./indent");
+const { Text } = await import("./blocks/text");
+const { Header } = await import("./blocks/header");
+const { ListItem } = await import("./blocks/list");
+const { Divider } = await import("./blocks/divider");
+const { Subpage } = await import("./blocks/subpage");
+
+function makeEditor(content: object): InstanceType<typeof Editor> {
+	const element = domDocument.createElement("div");
+	domDocument.body.appendChild(element);
+	return new Editor({
+		element,
+		extensions: [
+			StarterKit.configure({
+				paragraph: false,
+				heading: false,
+				listItem: false,
+				horizontalRule: false,
+			}),
+			Text,
+			Header,
+			ListItem,
+			Divider,
+			Subpage,
+		],
+		content,
+	});
+}
+
+function para(text?: string): object {
+	return text === undefined
+		? { type: "paragraph" }
+		: { type: "paragraph", content: [{ type: "text", text }] };
+}
+
+function indentOf(editor: InstanceType<typeof Editor>, index: number): number {
+	return editor.state.doc.child(index).attrs.indent;
+}
+
+function cursorInContentOf(editor: InstanceType<typeof Editor>, pos: number) {
+	editor.commands.setTextSelection(pos + 1);
+}
+
+test("Tab indents a text block when the block above is text", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [para("a"), para("b"), para("c")],
+	});
+	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+	expect(indentText(editor)).toBe(true);
+	expect(indentOf(editor, 1)).toBe(1);
+	expect(indentOf(editor, 2)).toBe(0);
+	editor.destroy();
+});
+
+test("Tab indents a text block when the block above is a list", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [{ type: "listItem", content: [para("a")] }],
+			},
+			para("b"),
+		],
+	});
+	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+	expect(indentText(editor)).toBe(true);
+	expect(indentOf(editor, 1)).toBe(1);
+	editor.destroy();
+});
+
+test("Tab refuses to indent deeper than one level past the block above", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [para("a"), para("b")],
+	});
+	const pos = editor.state.doc.child(0).nodeSize;
+	cursorInContentOf(editor, pos);
+	expect(indentText(editor)).toBe(true);
+	expect(indentOf(editor, 1)).toBe(1);
+	expect(indentText(editor)).toBe(false);
+	expect(indentOf(editor, 1)).toBe(1);
+	editor.destroy();
+});
+
+test("Tab can catch up to the indent level of the block above", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			para("z"),
+			{
+				type: "paragraph",
+				attrs: { indent: 1 },
+				content: [{ type: "text", text: "a" }],
+			},
+			para("b"),
+		],
+	});
+	cursorInContentOf(
+		editor,
+		editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize,
+	);
+	expect(indentText(editor)).toBe(true);
+	expect(indentOf(editor, 2)).toBe(1);
+	editor.destroy();
+});
+
+test("Tab is refused for the first block", () => {
+	const editor = makeEditor({ type: "doc", content: [para("a"), para("b")] });
+	cursorInContentOf(editor, 0);
+	expect(indentText(editor)).toBe(false);
+	expect(indentOf(editor, 0)).toBe(0);
+	editor.destroy();
+});
+
+test("Tab is refused without a text or list block above", () => {
+	const above = [
+		{
+			type: "heading",
+			attrs: { level: 1 },
+			content: [{ type: "text", text: "h" }],
+		},
+		{ type: "horizontalRule" },
+		{ type: "subpage", attrs: { slug: "home" } },
+	];
+	for (const block of above) {
+		const editor = makeEditor({ type: "doc", content: [block, para("b")] });
+		cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+		expect(indentText(editor)).toBe(false);
+		expect(indentOf(editor, 1)).toBe(0);
+		editor.destroy();
+	}
+});
+
+test("Shift-Tab outdents an indented text block", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			para("a"),
+			{
+				type: "paragraph",
+				attrs: { indent: 2 },
+				content: [{ type: "text", text: "b" }],
+			},
+		],
+	});
+	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+	expect(outdentText(editor)).toBe(true);
+	expect(indentOf(editor, 1)).toBe(1);
+	editor.destroy();
+});
+
+test("Shift-Tab does nothing for a non-indented text block", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [para("a"), para("b")],
+	});
+	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+	expect(outdentText(editor)).toBe(false);
+	expect(indentOf(editor, 1)).toBe(0);
+	editor.destroy();
+});
+
+test("indent round-trips through the document JSON", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			para("a"),
+			{
+				type: "paragraph",
+				attrs: { indent: 1 },
+				content: [{ type: "text", text: "b" }],
+			},
+		],
+	});
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content[0].attrs.indent).toBe(0);
+	expect(json.content[1].attrs.indent).toBe(1);
+	editor.destroy();
+});

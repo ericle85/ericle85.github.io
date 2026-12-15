@@ -286,7 +286,9 @@ test("subpage slash action inside a list item gives the caret line its own item"
 	expect(items).toHaveLength(3);
 	expect(items[0].content[0].content).toEqual([{ type: "text", text: "one" }]);
 	expect(items[1].content[0]).toMatchObject({ type: "subpage" });
-	expect(items[2].content).toEqual([{ type: "paragraph" }]);
+	expect(items[2].content).toEqual([
+		{ type: "paragraph", attrs: { indent: 0 } },
+	]);
 	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
 	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
@@ -323,7 +325,9 @@ test("Enter inside an empty list item that follows another item adds an item", (
 	keydown(editor, "Enter");
 	const items = JSON.parse(JSON.stringify(editor.getJSON())).content[0].content;
 	expect(items).toHaveLength(3);
-	expect(items[2].content).toEqual([{ type: "paragraph" }]);
+	expect(items[2].content).toEqual([
+		{ type: "paragraph", attrs: { indent: 0 } },
+	]);
 	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
 	editor.destroy();
 });
@@ -363,7 +367,9 @@ test("Enter inside a subpage list item creates a new list item below it", () => 
 	const items = doc.content[0].content;
 	expect(items).toHaveLength(2);
 	expect(items[0].content[0]).toMatchObject({ type: "subpage" });
-	expect(items[1].content).toEqual([{ type: "paragraph" }]);
+	expect(items[1].content).toEqual([
+		{ type: "paragraph", attrs: { indent: 0 } },
+	]);
 	expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
 	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
@@ -424,7 +430,7 @@ test("insertBlockAtTop pushes existing blocks down and puts the cursor in the ne
 	});
 	insertBlockAtTop(editor);
 	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
-	expect(doc.content[0]).toEqual({ type: "paragraph" });
+	expect(doc.content[0]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
 	expect(doc.content[1].type).toBe("heading");
 	expect(doc.content[1].content[0].text).toBe("Old top");
 	expect(doc.content[2].type).toBe("paragraph");
@@ -445,7 +451,7 @@ test("subpage slash action creates a page and inserts a reference", () => {
 	const slug = doc.content[0].attrs.slug;
 	expect(store.getDoc(slug)).toBeDefined();
 	expect(store.getTitle(slug)).toBe("Untitled");
-	expect(doc.content[1]).toEqual({ type: "paragraph" });
+	expect(doc.content[1]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
 	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
 	editor.destroy();
 });

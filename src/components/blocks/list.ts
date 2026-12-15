@@ -9,9 +9,15 @@ export const ListItem = TiptapListItem.extend({
 		return {
 			Enter: () => {
 				const { editor } = this;
-				if (editor.commands.splitListItem("listItem")) return true;
 				const { state } = editor;
 				const { $from } = state.selection;
+				const childBlock =
+					$from.depth >= 2 &&
+					$from.node(-1).type.name === "listItem" &&
+					$from.parent.type.name === "paragraph" &&
+					$from.index(-1) > 0;
+				if (!childBlock && editor.commands.splitListItem("listItem"))
+					return true;
 				const item = $from.depth >= 2 ? $from.node(-1) : null;
 				if (
 					item?.type.name !== "listItem" ||
