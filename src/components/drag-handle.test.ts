@@ -722,7 +722,7 @@ test("splitListAt works when the dragged block sits after the list", () => {
 	editor.destroy();
 });
 
-test("splitListAt continues ordered-list numbering in the second half", () => {
+test("splitListAt keeps the original start number in the second half", () => {
 	const editor = makeEditor({
 		type: "doc",
 		content: [
@@ -747,7 +747,7 @@ test("splitListAt continues ordered-list numbering in the second half", () => {
 	expect(json.content[0].content).toHaveLength(2);
 	expect(json.content[2].content).toHaveLength(2);
 	expect(json.content[0].attrs.start).toBe(1);
-	expect(json.content[2].attrs.start).toBe(3);
+	expect(json.content[2].attrs.start).toBe(1);
 	editor.destroy();
 });
 

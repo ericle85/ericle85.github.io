@@ -152,13 +152,7 @@ export function splitListAt(
 	for (let i = 0; i < blockFrom; i += 1) blockPos += doc.child(i).nodeSize;
 	const listSize = list.nodeSize;
 	const firstHalf = list.type.create(list.attrs, items.slice(0, splitIndex));
-	let secondAttrs = list.attrs;
-	if (list.type.name === "orderedList")
-		secondAttrs = {
-			...list.attrs,
-			start: (list.attrs.start ?? 1) + splitIndex,
-		};
-	const secondHalf = list.type.create(secondAttrs, items.slice(splitIndex));
+	const secondHalf = list.type.create(list.attrs, items.slice(splitIndex));
 	editor.commands.command(({ tr, dispatch }) => {
 		tr.setMeta("skipTrailingNode", true);
 		tr.delete(blockPos, blockPos + blockSize);
