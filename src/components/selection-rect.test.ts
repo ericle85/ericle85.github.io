@@ -136,6 +136,23 @@ test("plain click outside does not change the selection or highlight", () => {
 	editor.destroy();
 });
 
+test("mousedown outside a block blurs the editor and clears the caret", () => {
+	const editor = makeEditor();
+	fakeRects(editor);
+	const stop = registerSelectionRect(editor);
+
+	editor.view.dom.focus();
+	editor.commands.setTextSelection(2);
+	expect(editor.isFocused).toBe(true);
+
+	mouse("mousedown", 200, 0, domDocument.body);
+	expect(editor.isFocused).toBe(false);
+	expect(domWindow.getSelection()?.rangeCount ?? 0).toBe(0);
+
+	stop();
+	editor.destroy();
+});
+
 test("cleanup removes listeners and overlay", () => {
 	const editor = makeEditor();
 	const stop = registerSelectionRect(editor);

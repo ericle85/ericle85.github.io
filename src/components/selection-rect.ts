@@ -62,6 +62,10 @@ export function registerSelectionRect(editor: Editor): () => void {
 		if (event.button !== 0) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest(".drag-handle, .slash-menu")) return;
+		if (!target?.closest(".ProseMirror > *")) {
+			view.dom.blur();
+			window.getSelection()?.removeAllRanges();
+		}
 		startX = event.clientX;
 		startY = event.clientY;
 		dragging = true;
