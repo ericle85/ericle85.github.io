@@ -112,6 +112,7 @@ test("ghost text only shows in the empty block with the cursor", () => {
         type: "doc",
         content: [para(), heading(1), heading(3), bulletList([emptyItem]), orderedList([emptyItem])],
     });
+    editor.view.dom.focus();
     const { dom } = editor.view;
     const positions = emptyTextblockPositions(editor.state.doc);
 
@@ -219,9 +220,28 @@ test("Enter inside a subpage list item creates a new list item below it", () => 
 
 test("ghost text uses the block's ghostText property", () => {
     const editor = makeEditor({ type: "doc", content: [{ type: "note" }] }, [Note]);
+    editor.view.dom.focus();
     editor.commands.setTextSelection(1);
 
     expect(editor.view.dom.querySelector<HTMLElement>("aside")?.dataset.ghost).toBe("Write a note");
+
+    editor.destroy();
+});
+
+test("ghost text disappears when the editor loses focus", () => {
+    const editor = makeEditor({ type: "doc", content: [para(), para()] });
+    editor.view.dom.focus();
+    editor.commands.setTextSelection(1);
+
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Press / to insert blocks");
+
+    editor.view.dom.blur();
+
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBeUndefined();
+
+    editor.view.dom.focus();
+
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Press / to insert blocks");
 
     editor.destroy();
 });

@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core";
+import { type Editor, Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { type Selection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -67,18 +67,26 @@ function ghostDecorations(props: { doc: PMNode; selection: Selection }): Decorat
     return createGhostDecorations(props.doc, props.selection);
 }
 
-const ghostTextPlugin = new Plugin({
-    key: new PluginKey("ghostText"),
-    props: {
-        decorations: ghostDecorations,
-    },
-});
+function focusedGhostDecorations(editor: Editor, props: { doc: PMNode; selection: Selection }): DecorationSet {
+    if (!editor.isFocused) {
+        return DecorationSet.empty;
+    }
+    return ghostDecorations(props);
+}
+
+function ghostTextPlugin(editor: Editor): Plugin {
+    const plugin = new Plugin({
+        key: new PluginKey("ghostText"),
+        props: { decorations: (props) => focusedGhostDecorations(editor, props) },
+    });
+    return plugin;
+}
 
 const GhostText = Extension.create({
     name: "ghostText",
 
     addProseMirrorPlugins() {
-        return [ghostTextPlugin];
+        return [ghostTextPlugin(this.editor)];
     },
 });
 
