@@ -1,32 +1,46 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, type NodeType, type Node as PMNode } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 
-export function moveBlock(editor: Editor, from: number, to: number): boolean {
-	const { doc } = editor.state;
-	if (from < 0 || from >= doc.childCount) return false;
-	if (to < 0 || to > doc.childCount) return false;
-	if (to === from || to === from + 1) return false;
+function posOfIndex(doc: PMNode, index: number): number {
 	let pos = 0;
-	for (let i = 0; i < from; i += 1) pos += doc.child(i).nodeSize;
-	const size = doc.child(from).nodeSize;
-	let insertAt = 0;
-	for (let i = 0; i < to; i += 1) insertAt += doc.child(i).nodeSize;
-	if (to > from) insertAt -= size;
-	const node = doc.child(from);
+	for (let i = 0; i < index; i += 1) pos += doc.child(i).nodeSize;
+	return pos;
+}
+
+function commitMove(
+	editor: Editor,
+	mutate: (tr: Transaction) => number,
+): boolean {
 	editor.commands.command(({ tr, dispatch }) => {
 		tr.setMeta("skipTrailingNode", true);
-		tr.delete(pos, pos + size);
-		tr.insert(insertAt, node);
+		const anchor = mutate(tr);
 		tr.setSelection(
 			TextSelection.near(
-				tr.doc.resolve(Math.min(insertAt + 1, tr.doc.content.size)),
+				tr.doc.resolve(Math.min(anchor + 1, tr.doc.content.size)),
 			),
 		);
 		if (dispatch) dispatch(tr);
 		return true;
 	});
 	return true;
+}
+
+export function moveBlock(editor: Editor, from: number, to: number): boolean {
+	const { doc } = editor.state;
+	if (from < 0 || from >= doc.childCount) return false;
+	if (to < 0 || to > doc.childCount) return false;
+	if (to === from || to === from + 1) return false;
+	const pos = posOfIndex(doc, from);
+	const size = doc.child(from).nodeSize;
+	let insertAt = posOfIndex(doc, to);
+	if (to > from) insertAt -= size;
+	const node = doc.child(from);
+	return commitMove(editor, (tr) => {
+		tr.delete(pos, pos + size);
+		tr.insert(insertAt, node);
+		return insertAt;
+	});
 }
 
 export function moveBlockMergingLists(
@@ -45,18 +59,16 @@ export function moveBlockMergingLists(
 		!!right &&
 		isListType(left.type.name) &&
 		left.type.name === right.type.name;
-	let pos = 0;
-	for (let i = 0; i < from; i += 1) pos += doc.child(i).nodeSize;
+	const pos = posOfIndex(doc, from);
 	const size = doc.child(from).nodeSize;
-	let insertAt = 0;
-	for (let i = 0; i < to; i += 1) insertAt += doc.child(i).nodeSize;
+	let insertAt = posOfIndex(doc, to);
 	if (to > from) insertAt -= size;
 	const node = doc.child(from);
 	const items: PMNode[] = [];
 	let leftPos = 0;
 	let merged = null;
 	if (merges && left && right) {
-		for (let i = 0; i < from - 1; i += 1) leftPos += doc.child(i).nodeSize;
+		leftPos = posOfIndex(doc, from - 1);
 		left.forEach((item) => {
 			items.push(item);
 		});
@@ -66,8 +78,7 @@ export function moveBlockMergingLists(
 		merged = left.type.create(left.attrs, items);
 	}
 	const insertPos = merged && insertAt > leftPos ? insertAt - 2 : insertAt;
-	editor.commands.command(({ tr, dispatch }) => {
-		tr.setMeta("skipTrailingNode", true);
+	return commitMove(editor, (tr) => {
 		if (merged && left && right) {
 			tr.replaceWith(
 				leftPos,
@@ -79,15 +90,8 @@ export function moveBlockMergingLists(
 			tr.delete(pos, pos + size);
 			tr.insert(insertAt, node);
 		}
-		tr.setSelection(
-			TextSelection.near(
-				tr.doc.resolve(Math.min(insertPos + 1, tr.doc.content.size)),
-			),
-		);
-		if (dispatch) dispatch(tr);
-		return true;
+		return insertPos;
 	});
-	return true;
 }
 
 export function moveListItem(
@@ -109,7 +113,7 @@ export function moveListItem(
 			listPos < 0 &&
 			pos < fromPos &&
 			fromPos < pos + top.nodeSize &&
-			(top.type.name === "bulletList" || top.type.name === "orderedList")
+			isListType(top.type.name)
 		) {
 			listPos = pos;
 			listEmpties = top.childCount === 1;
@@ -119,20 +123,12 @@ export function moveListItem(
 	let insertAt = after ? targetPos + target.nodeSize : targetPos;
 	if (insertAt > fromPos) insertAt -= size;
 	if (listEmpties && insertAt > listPos) insertAt -= 2;
-	editor.commands.command(({ tr, dispatch }) => {
-		tr.setMeta("skipTrailingNode", true);
+	return commitMove(editor, (tr) => {
 		tr.delete(fromPos, fromPos + size);
 		if (listEmpties) tr.delete(listPos, listPos + 2);
 		tr.insert(insertAt, node);
-		tr.setSelection(
-			TextSelection.near(
-				tr.doc.resolve(Math.min(insertAt + 1, tr.doc.content.size)),
-			),
-		);
-		if (dispatch) dispatch(tr);
-		return true;
+		return insertAt;
 	});
-	return true;
 }
 
 export function moveListItemToNewList(
@@ -162,27 +158,17 @@ export function moveListItemToNewList(
 		scan += top.nodeSize;
 	}
 	if (listPos < 0 || !listType) return false;
-	let targetPos = 0;
-	const idx = Math.min(targetIndex, doc.childCount);
-	for (let j = 0; j < idx; j += 1) targetPos += doc.child(j).nodeSize;
+	const targetPos = posOfIndex(doc, Math.min(targetIndex, doc.childCount));
 	let insertAt = targetPos;
 	if (targetPos > fromPos) insertAt -= size;
 	if (listEmpties && targetPos > listPos) insertAt -= 2;
 	const newList = listType.create(null, [node]);
-	editor.commands.command(({ tr, dispatch }) => {
-		tr.setMeta("skipTrailingNode", true);
+	return commitMove(editor, (tr) => {
 		tr.delete(fromPos, fromPos + size);
 		if (listEmpties) tr.delete(listPos, listPos + 2);
 		tr.insert(insertAt, newList);
-		tr.setSelection(
-			TextSelection.near(
-				tr.doc.resolve(Math.min(insertAt + 1, tr.doc.content.size)),
-			),
-		);
-		if (dispatch) dispatch(tr);
-		return true;
+		return insertAt;
 	});
-	return true;
 }
 
 export function splitListAt(
@@ -200,8 +186,7 @@ export function splitListAt(
 	if (!isListType(list.type.name) || isListType(blockNode.type.name))
 		return false;
 	const items: PMNode[] = [];
-	let listPos = 0;
-	for (let i = 0; i < listDocIndex; i += 1) listPos += doc.child(i).nodeSize;
+	const listPos = posOfIndex(doc, listDocIndex);
 	let splitIndex = 0;
 	list.forEach((item, offset) => {
 		items.push(item);
@@ -209,13 +194,11 @@ export function splitListAt(
 	});
 	if (splitIndex <= 0 || splitIndex >= list.childCount) return false;
 	const blockSize = blockNode.nodeSize;
-	let blockPos = 0;
-	for (let i = 0; i < blockFrom; i += 1) blockPos += doc.child(i).nodeSize;
+	const blockPos = posOfIndex(doc, blockFrom);
 	const listSize = list.nodeSize;
 	const firstHalf = list.type.create(list.attrs, items.slice(0, splitIndex));
 	const secondHalf = list.type.create(list.attrs, items.slice(splitIndex));
-	editor.commands.command(({ tr, dispatch }) => {
-		tr.setMeta("skipTrailingNode", true);
+	return commitMove(editor, (tr) => {
 		tr.delete(blockPos, blockPos + blockSize);
 		const insertAt = blockPos < listPos ? listPos - blockSize : listPos;
 		tr.replaceWith(
@@ -223,17 +206,8 @@ export function splitListAt(
 			insertAt + listSize,
 			Fragment.fromArray([firstHalf, blockNode, secondHalf]),
 		);
-		tr.setSelection(
-			TextSelection.near(
-				tr.doc.resolve(
-					Math.min(insertAt + firstHalf.nodeSize + 1, tr.doc.content.size),
-				),
-			),
-		);
-		if (dispatch) dispatch(tr);
-		return true;
+		return insertAt + firstHalf.nodeSize;
 	});
-	return true;
 }
 
 type Unit = {
