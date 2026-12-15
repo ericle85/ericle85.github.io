@@ -179,42 +179,47 @@ function mouse(target: EventTarget, type: string, clientY: number) {
 
 test("drag handle shows on hover and reorders blocks on drop", () => {
 	const editor = makeEditor(textDoc("a", "b", "c"));
-	const cleanup = registerDragHandle(editor);
-	const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
-	const indicator =
-		domDocument.querySelector<HTMLDivElement>(".drop-indicator");
-	const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
-	expect(handle).not.toBeNull();
-	expect(handle?.style.display).toBe("none");
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
+		expect(handle).not.toBeNull();
+		expect(handle?.style.display).toBe("none");
 
-	mouse(editor.view.dom, "mousemove", 0);
-	expect(handle?.style.display).toBe("block");
-	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
+		mouse(editor.view.dom, "mousemove", 0);
+		expect(handle?.style.display).toBe("block");
+		expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
 
-	handle?.dispatchEvent(
-		new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
-	);
-	expect(handle?.style.display).toBe("none");
-	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(true);
-	expect(indicator?.style.display).toBe("block");
-	expect(ghost?.style.display).toBe("block");
-	expect(ghost?.textContent).toBe("a");
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+		expect(handle?.style.display).toBe("none");
+		expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(true);
+		expect(indicator?.style.display).toBe("none");
+		expect(ghost?.style.display).toBe("block");
+		expect(ghost?.textContent).toBe("a");
 
-	mouse(domDocument, "mousemove", 5);
-	expect(indicator?.style.display).toBe("block");
-	expect(ghost?.style.left).not.toBe("");
+		mouse(domDocument, "mousemove", 5);
+		expect(indicator?.style.display).toBe("block");
+		expect(ghost?.style.left).not.toBe("");
 
-	mouse(domDocument, "mouseup", 5);
-	expect(texts(editor)).toEqual(["b", "c", "a"]);
-	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
-	expect(indicator?.style.display).toBe("none");
-	expect(ghost?.style.display).toBe("none");
+		mouse(domDocument, "mouseup", 5);
+		expect(texts(editor)).toEqual(["b", "c", "a"]);
+		expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
+		expect(indicator?.style.display).toBe("none");
+		expect(ghost?.style.display).toBe("none");
 
-	cleanup();
-	expect(domDocument.querySelector(".drag-handle")).toBeNull();
-	expect(domDocument.querySelector(".drop-indicator")).toBeNull();
-	expect(domDocument.querySelector(".drag-ghost")).toBeNull();
-	editor.destroy();
+		cleanup();
+		expect(domDocument.querySelector(".drag-handle")).toBeNull();
+		expect(domDocument.querySelector(".drop-indicator")).toBeNull();
+		expect(domDocument.querySelector(".drag-ghost")).toBeNull();
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
 });
 
 test("drag ghost renders the block with no margins so it sits exactly at the cursor", () => {
@@ -303,14 +308,65 @@ test("drag ghost lifts the block pixel-identically and keeps the grab offset", (
 	}
 });
 
+test("drop indicator only shows when the drop would move the block", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const rects = [
+			{ top: 0, bottom: 40 },
+			{ top: 40, bottom: 80 },
+			{ top: 80, bottom: 120 },
+		];
+		Array.from(editor.view.dom.children).forEach((el, i) => {
+			const { top, bottom } = rects[i]!;
+			(el as HTMLElement).getBoundingClientRect = () =>
+				({
+					left: 0,
+					right: 100,
+					top,
+					bottom,
+					width: 100,
+					height: bottom - top,
+				}) as DOMRect;
+		});
+		mouse(editor.view.dom, "mousemove", 0);
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+		expect(indicator?.style.display).toBe("none");
+
+		const move = (y: number) =>
+			domDocument.dispatchEvent(
+				new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientY: y }),
+			);
+		move(20);
+		expect(indicator?.style.display).toBe("none");
+		move(50);
+		expect(indicator?.style.display).toBe("none");
+		move(100);
+		expect(indicator?.style.display).toBe("block");
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
 test("drag handle hides when the pointer leaves the editor band", () => {
 	const editor = makeEditor(textDoc("a", "b"));
-	const cleanup = registerDragHandle(editor);
-	const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
-	mouse(domDocument, "mousemove", 0);
-	expect(handle?.style.display).toBe("block");
-	mouse(domDocument, "mousemove", 50);
-	expect(handle?.style.display).toBe("none");
-	cleanup();
-	editor.destroy();
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		mouse(domDocument, "mousemove", 0);
+		expect(handle?.style.display).toBe("block");
+		mouse(domDocument, "mousemove", 50);
+		expect(handle?.style.display).toBe("none");
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
 });

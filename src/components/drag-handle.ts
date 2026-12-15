@@ -118,6 +118,14 @@ export function registerDragHandle(editor: Editor): () => void {
 		indicator.style.display = "block";
 	};
 
+	const updateIndicator = (slot: number) => {
+		if (slot === dragFrom || slot === dragFrom + 1) {
+			indicator.style.display = "none";
+		} else {
+			showIndicator(slot);
+		}
+	};
+
 	const onMouseMove = (event: MouseEvent) => {
 		if (dragFrom >= 0) return;
 		const rect = view.dom.getBoundingClientRect();
@@ -148,7 +156,7 @@ export function registerDragHandle(editor: Editor): () => void {
 			el.classList.add("dragging");
 		}
 		hideHandle();
-		showIndicator(dragSlot);
+		updateIndicator(dragSlot);
 		ghost.style.display = "block";
 		moveGhost(event.clientX, event.clientY);
 	};
@@ -161,7 +169,7 @@ export function registerDragHandle(editor: Editor): () => void {
 	const onDocMouseMove = (event: MouseEvent) => {
 		if (dragFrom < 0) return;
 		dragSlot = slotAt(event.clientY);
-		showIndicator(dragSlot);
+		updateIndicator(dragSlot);
 		moveGhost(event.clientX, event.clientY);
 	};
 
