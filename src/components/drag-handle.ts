@@ -37,9 +37,12 @@ export function registerDragHandle(editor: Editor): () => void {
 	handle.textContent = "⋮⋮";
 	const indicator = document.createElement("div");
 	indicator.className = "drop-indicator";
-	document.body.append(handle, indicator);
+	const ghost = document.createElement("div");
+	ghost.className = "drag-ghost";
+	document.body.append(handle, indicator, ghost);
 	handle.style.display = "none";
 	indicator.style.display = "none";
+	ghost.style.display = "none";
 
 	let dragFrom = -1;
 	let dragSlot = -1;
@@ -64,6 +67,7 @@ export function registerDragHandle(editor: Editor): () => void {
 	};
 
 	const slotAt = (y: number): number => {
+		const children = blocks();
 		const mids = boundaries();
 		let slot = 0;
 		while (slot < mids.length) {
@@ -71,6 +75,8 @@ export function registerDragHandle(editor: Editor): () => void {
 			if (mid === undefined || y <= mid) break;
 			slot += 1;
 		}
+		const last = children[children.length - 1];
+		if (last && y > last.getBoundingClientRect().bottom) return children.length;
 		return slot;
 	};
 
@@ -130,15 +136,27 @@ export function registerDragHandle(editor: Editor): () => void {
 		event.preventDefault();
 		dragFrom = hoverIndex;
 		dragSlot = hoverIndex;
-		blocks()[dragFrom]?.classList.add("dragging");
+		const el = blocks()[dragFrom];
+		if (el) {
+			el.classList.add("dragging");
+			ghost.textContent = el.innerText;
+		}
 		hideHandle();
 		showIndicator(dragSlot);
+		ghost.style.display = "block";
+		moveGhost(event.clientX, event.clientY);
+	};
+
+	const moveGhost = (x: number, y: number) => {
+		ghost.style.left = `${x + 12}px`;
+		ghost.style.top = `${y}px`;
 	};
 
 	const onDocMouseMove = (event: MouseEvent) => {
 		if (dragFrom < 0) return;
 		dragSlot = slotAt(event.clientY);
 		showIndicator(dragSlot);
+		moveGhost(event.clientX, event.clientY);
 	};
 
 	const onDocMouseUp = () => {
@@ -147,6 +165,7 @@ export function registerDragHandle(editor: Editor): () => void {
 		const slot = dragSlot;
 		blocks()[from]?.classList.remove("dragging");
 		indicator.style.display = "none";
+		ghost.style.display = "none";
 		dragFrom = -1;
 		dragSlot = -1;
 		moveBlock(editor, from, slot);
@@ -164,5 +183,6 @@ export function registerDragHandle(editor: Editor): () => void {
 		document.removeEventListener("mouseup", onDocMouseUp);
 		handle.remove();
 		indicator.remove();
+		ghost.remove();
 	};
 }
