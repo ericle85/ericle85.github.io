@@ -1,0 +1,269 @@
+import type { Editor, JSONContent } from "@tiptap/core";
+import {
+    type MouseEvent as ReactMouseEvent,
+    type ReactElement,
+    type RefObject,
+    useEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
+import { breadcrumbTrail } from "../lib/nav";
+import { navigate, useSlug } from "../lib/router";
+import { ensureLoaded, getDoc, getManifest, loadDoc, setDoc, subscribe } from "../lib/store";
+import { Breadcrumbs } from "./breadcrumbs";
+import { indentText, outdentText } from "./indent";
+import { PageEditor } from "./page-editor";
+import { PageTitleDisplay } from "./page-title";
+import { isSlashMenuOpen } from "./slash-menu";
+
+interface PageState {
+    slug: string;
+    doc: JSONContent;
+}
+
+interface PageSetters {
+    setPage: (page: PageState | null) => void;
+    setNotFound: (found: boolean) => void;
+}
+
+interface EditButtonProps {
+    editing: boolean;
+    onToggle: () => void;
+}
+
+interface BodyOptions {
+    notFound: boolean;
+    ready: boolean;
+    page: PageState | null;
+    slug: string;
+    title: string;
+    editing: boolean;
+    editorRef: RefObject<Editor | null>;
+    onDocChange: (doc: JSONContent) => void;
+}
+
+async function fetchPage(slug: string): Promise<PageState | null> {
+    await ensureLoaded();
+    let doc = getDoc(slug);
+    if (doc) {
+        return { slug, doc };
+    }
+    const found = await loadDoc(slug);
+    if (!found) {
+        return null;
+    }
+    doc = getDoc(slug);
+    if (!doc) {
+        return null;
+    }
+    return { slug, doc };
+}
+
+interface LoadState {
+    cancelled: boolean;
+}
+
+function cancelLoad(state: LoadState) {
+    state.cancelled = true;
+}
+
+function applyLoadedPage(result: PageState | null, state: LoadState, setters: PageSetters) {
+    if (state.cancelled) {
+        return;
+    }
+    if (!result) {
+        setters.setPage(null);
+        setters.setNotFound(true);
+        return;
+    }
+    setters.setPage(result);
+}
+
+async function loadAndApply(slug: string, state: LoadState, setters: PageSetters) {
+    const result = await fetchPage(slug);
+    applyLoadedPage(result, state, setters);
+}
+
+function handleSubpageClick(event: MouseEvent) {
+    const { target } = event;
+    if (!(target instanceof HTMLElement)) {
+        return;
+    }
+    const anchor = target.closest<HTMLElement>("a[data-subpage]");
+    if (!anchor) {
+        return;
+    }
+    event.preventDefault();
+    const { subpage } = anchor.dataset;
+    if (subpage) {
+        navigate(subpage);
+    }
+}
+
+function canIndent(editor: Editor): boolean {
+    if (isSlashMenuOpen() || !editor.isFocused) {
+        return false;
+    }
+    const { $from } = editor.state.selection;
+    if ($from.parent.type.name !== "paragraph") {
+        return false;
+    }
+    if (!editor.isActive("listItem")) {
+        return true;
+    }
+    const depth = $from.depth - 1;
+    return depth > 0 && $from.node(depth).type.name === "listItem" && $from.index(depth) > 0;
+}
+
+function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
+    event.preventDefault();
+    if (event.shiftKey) {
+        outdentText(editor);
+        return;
+    }
+    indentText(editor);
+}
+
+function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor | null>, exitEditing: () => void) {
+    if (event.key === "Escape" && !isSlashMenuOpen()) {
+        exitEditing();
+        return;
+    }
+    if (event.key !== "Tab") {
+        return;
+    }
+    const editor = editorRef.current;
+    if (!editor) {
+        return;
+    }
+    if (canIndent(editor)) {
+        indentOrOutdent(event, editor);
+        return;
+    }
+    if (!editor.isActive("listItem")) {
+        event.preventDefault();
+    }
+}
+
+function attachKeydownHandler(
+    editing: boolean,
+    editorRef: RefObject<Editor | null>,
+    exitEditing: () => void,
+): (() => void) | null {
+    if (!editing) {
+        return null;
+    }
+    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editorRef, exitEditing);
+    globalThis.addEventListener("keydown", onKeyDown, true);
+    return () => globalThis.removeEventListener("keydown", onKeyDown, true);
+}
+
+function editLabel(editing: boolean): string {
+    if (editing) {
+        return "✓";
+    }
+    return "✏️";
+}
+
+function editAriaLabel(editing: boolean): string {
+    if (editing) {
+        return "done editing";
+    }
+    return "edit page";
+}
+
+function editButtonProps(editing: boolean, onToggle: () => void) {
+    return {
+        className: "edit-btn",
+        type: "button" as const,
+        onClick: onToggle,
+        "aria-label": editAriaLabel(editing),
+    };
+}
+
+function EditButton({ editing, onToggle }: EditButtonProps): ReactElement {
+    return <button {...editButtonProps(editing, onToggle)}>{editLabel(editing)}</button>;
+}
+
+function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    navigate("home");
+}
+
+function notFoundLinkProps() {
+    return { key: "home", href: "/", onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => notFoundNavigate(event) };
+}
+
+function NotFound(): ReactElement {
+    return <p>{["Page not found. ", <a {...notFoundLinkProps()}>Back home</a>]}</p>;
+}
+
+function titleProps(options: BodyOptions) {
+    return { title: options.title, slug: options.slug, editing: options.editing, editorRef: options.editorRef };
+}
+
+function pageEditorProps(options: BodyOptions, doc: JSONContent) {
+    return {
+        slug: options.slug,
+        doc,
+        editable: options.editing,
+        editorRef: options.editorRef,
+        onDocChange: options.onDocChange,
+    };
+}
+
+function bodyItems(options: BodyOptions): ReactElement[] {
+    if (options.notFound) {
+        return [<NotFound key="nf" />];
+    }
+    const { page } = options;
+    if (!options.ready || !page) {
+        return [];
+    }
+    return [
+        <PageTitleDisplay key="title" {...titleProps(options)} />,
+        <PageEditor key="editor" {...pageEditorProps(options, page.doc)} />,
+    ];
+}
+
+export default function App(): ReactElement {
+    const slug = useSlug();
+    const manifest = useSyncExternalStore(subscribe, getManifest);
+    const [page, setPage] = useState<PageState | null>(null);
+    const [notFound, setNotFound] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const editorRef = useRef<Editor | null>(null);
+
+    useEffect(() => {
+        setEditing(false);
+        setNotFound(false);
+        const state = { cancelled: false };
+        loadAndApply(slug, state, { setPage, setNotFound });
+        return () => cancelLoad(state);
+    }, [slug]);
+
+    useEffect(() => {
+        document.addEventListener("click", handleSubpageClick);
+        return () => document.removeEventListener("click", handleSubpageClick);
+    }, []);
+
+    useEffect(() => {
+        const detach = attachKeydownHandler(editing, editorRef, () => setEditing(false));
+        return () => detach?.();
+    }, [editing]);
+
+    const handleDocChange = (doc: JSONContent) => {
+        setDoc(slug, doc);
+        setPage({ slug, doc });
+    };
+
+    const ready = page?.slug === slug;
+    const trail = breadcrumbTrail(manifest, slug);
+    const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
+    const toolbar = <EditButton key="edit" editing={editing} onToggle={() => setEditing(!editing)} />;
+    const crumbs = <Breadcrumbs key="crumbs" trail={trail} slug={slug} />;
+    const body = bodyItems({ notFound, ready, page, slug, title, editing, editorRef, onDocChange: handleDocChange });
+
+    return <div className="app">{[toolbar, crumbs, ...body]}</div>;
+}

@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { type Selection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { BlockGhostText } from "./block";
 import { headerGhostText } from "./header";
@@ -8,53 +8,78 @@ import { listGhostText } from "./list";
 import { textGhostText } from "./text";
 
 const blockGhostTexts: Record<string, BlockGhostText> = {
-	paragraph: textGhostText,
-	heading: headerGhostText,
-	listItem: listGhostText,
+    paragraph: textGhostText,
+    heading: headerGhostText,
+    listItem: listGhostText,
 };
 
 function blockGhost(node: PMNode, parent: PMNode | null): string | null {
-	const specGhost = (node.type.spec as { ghostText?: BlockGhostText })
-		.ghostText;
-	const ghostText =
-		specGhost ??
-		(parent && blockGhostTexts[parent.type.name]) ??
-		blockGhostTexts[node.type.name];
-	if (typeof ghostText === "function") return ghostText(node, parent);
-	return ghostText ?? null;
+    const specGhost = (node.type.spec as { ghostText?: BlockGhostText }).ghostText;
+    const ghostText = specGhost ?? (parent && blockGhostTexts[parent.type.name]) ?? blockGhostTexts[node.type.name];
+    if (typeof ghostText === "function") {
+        return ghostText(node, parent);
+    }
+    return ghostText ?? null;
 }
 
-export const GhostText = Extension.create({
-	name: "ghostText",
+function withinSelection(node: PMNode, pos: number, selection: Selection): boolean {
+    return selection.$from.pos >= pos && selection.$from.pos <= pos + node.nodeSize;
+}
 
-	addProseMirrorPlugins() {
-		return [
-			new Plugin({
-				key: new PluginKey("ghostText"),
-				props: {
-					decorations: ({ doc, selection }) => {
-						if (!(selection instanceof TextSelection))
-							return DecorationSet.empty;
-						const decorations: Decoration[] = [];
-						doc.descendants((node, pos, parent) => {
-							if (!node.isTextblock || node.content.size > 0) return;
-							if (
-								selection.$from.pos < pos ||
-								selection.$from.pos > pos + node.nodeSize
-							)
-								return;
-							const ghost = blockGhost(node, parent);
-							if (ghost === null) return;
-							decorations.push(
-								Decoration.node(pos, pos + node.nodeSize, {
-									"data-ghost": ghost,
-								}),
-							);
-						});
-						return DecorationSet.create(doc, decorations);
-					},
-				},
-			}),
-		];
-	},
+interface GhostTarget {
+    node: PMNode;
+    pos: number;
+    parent: PMNode | null;
+    selection: Selection;
+}
+
+function ghostDecoration(target: GhostTarget): Decoration | null {
+    const { node, pos, parent, selection } = target;
+    if (!node.isTextblock || node.content.size > 0) {
+        return null;
+    }
+    if (!withinSelection(node, pos, selection)) {
+        return null;
+    }
+    const ghost = blockGhost(node, parent);
+    if (ghost === null) {
+        return null;
+    }
+    return Decoration.node(pos, pos + node.nodeSize, { "data-ghost": ghost });
+}
+
+function isDecoration(decoration: Decoration | null): decoration is Decoration {
+    return decoration !== null;
+}
+
+function createGhostDecorations(doc: PMNode, selection: Selection): DecorationSet {
+    if (!(selection instanceof TextSelection)) {
+        return DecorationSet.empty;
+    }
+    const found: (Decoration | null)[] = [];
+    doc.descendants((node, pos, parent) => {
+        found.push(ghostDecoration({ node, pos, parent, selection }));
+    });
+    return DecorationSet.create(doc, found.filter(isDecoration));
+}
+
+function ghostDecorations(props: { doc: PMNode; selection: Selection }): DecorationSet {
+    return createGhostDecorations(props.doc, props.selection);
+}
+
+const ghostTextPlugin = new Plugin({
+    key: new PluginKey("ghostText"),
+    props: {
+        decorations: ghostDecorations,
+    },
 });
+
+const GhostText = Extension.create({
+    name: "ghostText",
+
+    addProseMirrorPlugins() {
+        return [ghostTextPlugin];
+    },
+});
+
+export { GhostText };

@@ -1,30 +1,46 @@
 import { useEffect, useState } from "react";
 
-export function slugFromPathname(pathname: string): string {
-	const trimmed = pathname.replace(/\/+$/, "");
-	const slug = trimmed.replace(/^\//, "");
-	return slug === "" ? "home" : slug;
-}
-
 const listeners = new Set<() => void>();
 
-export function navigate(slug: string): void {
-	window.history.pushState(null, "", slug === "home" ? "/" : `/${slug}`);
-	for (const listener of listeners) listener();
+function slugFromPathname(pathname: string): string {
+    let trimmed = pathname;
+    while (trimmed.endsWith("/")) {
+        trimmed = trimmed.slice(0, -1);
+    }
+    if (trimmed.startsWith("/")) {
+        trimmed = trimmed.slice(1);
+    }
+    if (trimmed === "") {
+        return "home";
+    }
+    return trimmed;
 }
 
-export function useSlug(): string {
-	const [slug, setSlug] = useState(() =>
-		slugFromPathname(window.location.pathname),
-	);
-	useEffect(() => {
-		const update = () => setSlug(slugFromPathname(window.location.pathname));
-		window.addEventListener("popstate", update);
-		listeners.add(update);
-		return () => {
-			window.removeEventListener("popstate", update);
-			listeners.delete(update);
-		};
-	}, []);
-	return slug;
+function navigate(slug: string): void {
+    let path = `/${slug}`;
+    if (slug === "home") {
+        path = "/";
+    }
+    globalThis.history.pushState(null, "", path);
+    for (const listener of listeners) {
+        listener();
+    }
 }
+
+function unsubscribe(update: () => void): void {
+    globalThis.removeEventListener("popstate", update);
+    listeners.delete(update);
+}
+
+function useSlug(): string {
+    const [slug, setSlug] = useState(() => slugFromPathname(globalThis.location.pathname));
+    useEffect(() => {
+        const update = () => setSlug(slugFromPathname(globalThis.location.pathname));
+        globalThis.addEventListener("popstate", update);
+        listeners.add(update);
+        return () => unsubscribe(update);
+    }, []);
+    return slug;
+}
+
+export { slugFromPathname, navigate, useSlug };

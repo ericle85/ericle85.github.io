@@ -1,235 +1,244 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
+import { Editor } from "@tiptap/core";
+import { StarterKit } from "@tiptap/starter-kit";
+import { registerSelectionRect } from "./selection-rect";
+import { Text } from "./blocks/text";
+import { Header } from "./blocks/header";
+import { ListItem } from "./blocks/list";
+import { Divider } from "./blocks/divider";
+import { Subpage } from "./blocks/subpage";
 
 const domWindow = new Window({
-	url: "http://localhost/",
+    url: "http://localhost/",
 }) as unknown as Window & typeof globalThis;
 
 const domDocument = domWindow.document as unknown as Document;
 
 for (const [key, value] of Object.entries({
-	window: domWindow,
-	document: domDocument,
-	navigator: domWindow.navigator,
-	Element: domWindow.Element,
-	HTMLElement: domWindow.HTMLElement,
-	Text: domWindow.Text,
-	DocumentFragment: domWindow.DocumentFragment,
-	DOMRect: domWindow.DOMRect,
-	Node: domWindow.Node,
-	Event: domWindow.Event,
-	MouseEvent: domWindow.MouseEvent,
+    window: domWindow,
+    document: domDocument,
+    navigator: domWindow.navigator,
+    Element: domWindow.Element,
+    HTMLElement: domWindow.HTMLElement,
+    Text: domWindow.Text,
+    DocumentFragment: domWindow.DocumentFragment,
+    DOMRect: domWindow.DOMRect,
+    Node: domWindow.Node,
+    Event: domWindow.Event,
+    MouseEvent: domWindow.MouseEvent,
+    getSelection: () => domWindow.getSelection(),
 })) {
-	Object.defineProperty(globalThis, key, {
-		value,
-		configurable: true,
-		writable: true,
-	});
+    Object.defineProperty(globalThis, key, {
+        value,
+        configurable: true,
+        writable: true,
+    });
 }
 
-const { Editor } = await import("@tiptap/core");
-const { default: StarterKit } = await import("@tiptap/starter-kit");
-const { registerSelectionRect } = await import("./selection-rect");
-const { Text } = await import("./blocks/text");
-const { Header } = await import("./blocks/header");
-const { ListItem } = await import("./blocks/list");
-const { Divider } = await import("./blocks/divider");
-const { Subpage } = await import("./blocks/subpage");
-
-function makeEditor(): InstanceType<typeof Editor> {
-	const element = domDocument.createElement("div");
-	domDocument.body.appendChild(element);
-	return new Editor({
-		element,
-		extensions: [
-			StarterKit.configure({
-				paragraph: false,
-				heading: false,
-				listItem: false,
-				horizontalRule: false,
-			}),
-			Text,
-			Header,
-			ListItem,
-			Divider,
-			Subpage,
-		],
-		content: {
-			type: "doc",
-			content: ["a", "b", "c"].map((text) => ({
-				type: "paragraph",
-				content: [{ type: "text", text }],
-			})),
-		},
-	});
+function starterKitConfig() {
+    return StarterKit.configure({
+        paragraph: false,
+        heading: false,
+        listItem: false,
+        horizontalRule: false,
+    });
 }
 
-function fakeRects(editor: InstanceType<typeof Editor>) {
-	const children = Array.from(editor.view.dom.children);
-	children.forEach((child, index) => {
-		(child as HTMLElement).getBoundingClientRect = () =>
-			({
-				left: 0,
-				right: 100,
-				top: index * 20,
-				bottom: index * 20 + 20,
-			}) as DOMRect;
-	});
-	editor.view.dom.getBoundingClientRect = () =>
-		({ left: 0, right: 100, top: 0, bottom: 60 }) as DOMRect;
+function paragraph(text: string) {
+    return {
+        type: "paragraph",
+        content: [{ type: "text", text }],
+    };
 }
 
-function mouse(
-	type: string,
-	x: number,
-	y: number,
-	target: EventTarget,
-	buttons = 0,
-) {
-	const event = new MouseEvent(type, {
-		bubbles: true,
-		cancelable: true,
-		clientX: x,
-		clientY: y,
-		buttons,
-	});
-	target.dispatchEvent(event);
-	return event;
+function docContent() {
+    return {
+        type: "doc",
+        content: ["a", "b", "c"].map(paragraph),
+    };
+}
+
+function makeEditor(): Editor {
+    const element = domDocument.createElement("div");
+    domDocument.body.append(element);
+    return new Editor({
+        element,
+        extensions: [starterKitConfig(), Text, Header, ListItem, Divider, Subpage],
+        content: docContent(),
+    });
+}
+
+function rectFor(index: number): DOMRect {
+    return { left: 0, right: 100, top: index * 20, bottom: index * 20 + 20 } as DOMRect;
+}
+
+function fakeRects(editor: Editor): void {
+    const children = [...editor.view.dom.children];
+    for (const [index, child] of children.entries()) {
+        (child as HTMLElement).getBoundingClientRect = () => rectFor(index);
+    }
+    editor.view.dom.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 60 }) as DOMRect;
+}
+
+interface MouseOptions {
+    type: string;
+    x: number;
+    y: number;
+    target: EventTarget;
+    buttons?: number;
+}
+
+function mouse(options: MouseOptions): MouseEvent {
+    const event = new MouseEvent(options.type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: options.x,
+        clientY: options.y,
+        buttons: options.buttons ?? 0,
+    });
+    options.target.dispatchEvent(event);
+    return event;
 }
 
 test("drag from outside highlights intersecting blocks and selects them", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
 
-	mouse("mousedown", 200, 0, domDocument.body);
-	mouse("mousemove", 50, 30, domDocument);
-	mouse("mouseup", 50, 30, domDocument);
+    mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
+    mouse({ type: "mousemove", x: 50, y: 30, target: domDocument });
+    mouse({ type: "mouseup", x: 50, y: 30, target: domDocument });
 
-	const children = Array.from(editor.view.dom.children);
-	expect(
-		(children[0] as HTMLElement).classList.contains("selected-block"),
-	).toBe(true);
-	expect(
-		(children[1] as HTMLElement).classList.contains("selected-block"),
-	).toBe(true);
-	expect(
-		(children[2] as HTMLElement).classList.contains("selected-block"),
-	).toBe(false);
-	expect(editor.state.selection.empty).toBe(true);
-	const overlay = domDocument.body.querySelector(
-		".selection-rect",
-	) as HTMLElement;
-	expect(overlay.style.display).toBe("none");
-	stop();
-	editor.destroy();
+    const children = [...editor.view.dom.children];
+
+    expect((children[0] as HTMLElement).classList.contains("selected-block")).toBe(true);
+    expect((children[1] as HTMLElement).classList.contains("selected-block")).toBe(true);
+    expect((children[2] as HTMLElement).classList.contains("selected-block")).toBe(false);
+    expect(editor.state.selection.empty).toBe(true);
+
+    const overlay = domDocument.body.querySelector(".selection-rect") as HTMLElement;
+
+    expect(overlay.style.display).toBe("none");
+
+    stop();
+    editor.destroy();
 });
 
 test("plain click outside does not change the selection or highlight", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
 
-	mouse("mousedown", 200, 0, domDocument.body);
-	mouse("mouseup", 200, 0, domDocument);
+    mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
+    mouse({ type: "mouseup", x: 200, y: 0, target: domDocument });
 
-	const children = Array.from(editor.view.dom.children);
-	for (const child of children)
-		expect((child as HTMLElement).classList.contains("selected-block")).toBe(
-			false,
-		);
-	expect(editor.state.selection.empty).toBe(true);
-	stop();
-	editor.destroy();
+    const children = [...editor.view.dom.children];
+    for (const child of children) {
+        expect((child as HTMLElement).classList.contains("selected-block")).toBe(false);
+    }
+
+    expect(editor.state.selection.empty).toBe(true);
+
+    stop();
+    editor.destroy();
 });
 
 test("mousedown outside a block blurs the editor and clears the caret", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
 
-	editor.view.dom.focus();
-	editor.commands.setTextSelection(2);
-	expect(editor.isFocused).toBe(true);
+    editor.view.dom.focus();
+    editor.commands.setTextSelection(2);
 
-	mouse("mousedown", 200, 0, domDocument.body);
-	expect(editor.isFocused).toBe(false);
-	expect(domWindow.getSelection()?.rangeCount ?? 0).toBe(0);
+    expect(editor.isFocused).toBe(true);
 
-	stop();
-	editor.destroy();
+    mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
+
+    expect(editor.isFocused).toBe(false);
+    expect(domWindow.getSelection()?.rangeCount ?? 0).toBe(0);
+
+    stop();
+    editor.destroy();
 });
 
 test("rectangle drag inside the editor cancels ProseMirror's drag selection", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
-	const input = (editor.view as unknown as { input: { mouseDown: unknown } }).input;
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
+    const { input } = editor.view as unknown as { input: { mouseDown: unknown } };
 
-	mouse("mousedown", 50, 10, editor.view.dom);
-	expect(input.mouseDown).not.toBeNull();
-	mouse("mousemove", 50, 40, editor.view.dom, 1);
-	expect(input.mouseDown).toBeNull();
-	mouse("mouseup", 50, 40, editor.view.dom, 1);
+    mouse({ type: "mousedown", x: 50, y: 10, target: editor.view.dom });
 
-	const children = Array.from(editor.view.dom.children);
-	expect(
-		(children[0] as HTMLElement).classList.contains("selected-block"),
-	).toBe(true);
-	expect(editor.state.selection.empty).toBe(true);
-	stop();
-	editor.destroy();
+    expect(input.mouseDown).not.toBeNull();
+
+    mouse({ type: "mousemove", x: 50, y: 40, target: editor.view.dom, buttons: 1 });
+
+    expect(input.mouseDown).toBeNull();
+
+    mouse({ type: "mouseup", x: 50, y: 40, target: editor.view.dom, buttons: 1 });
+
+    const children = [...editor.view.dom.children];
+
+    expect((children[0] as HTMLElement).classList.contains("selected-block")).toBe(true);
+    expect(editor.state.selection.empty).toBe(true);
+
+    stop();
+    editor.destroy();
 });
 
 test("ending a rectangle collapses a leftover text selection", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
 
-	editor.commands.setTextSelection({
-		from: 1,
-		to: editor.state.doc.content.size - 1,
-	});
-	expect(editor.state.selection.empty).toBe(false);
+    editor.commands.setTextSelection({
+        from: 1,
+        to: editor.state.doc.content.size - 1,
+    });
 
-	mouse("mousedown", 200, 0, domDocument.body);
-	mouse("mousemove", 50, 30, domDocument);
-	mouse("mouseup", 50, 30, domDocument);
+    expect(editor.state.selection.empty).toBe(false);
 
-	expect(editor.state.selection.empty).toBe(true);
-	stop();
-	editor.destroy();
+    mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
+    mouse({ type: "mousemove", x: 50, y: 30, target: domDocument });
+    mouse({ type: "mouseup", x: 50, y: 30, target: domDocument });
+
+    expect(editor.state.selection.empty).toBe(true);
+
+    stop();
+    editor.destroy();
 });
 
 test("cleanup removes listeners and overlay", () => {
-	const editor = makeEditor();
-	const stop = registerSelectionRect(editor);
-	expect(domDocument.body.querySelector(".selection-rect")).not.toBeNull();
-	stop();
-	expect(domDocument.body.querySelector(".selection-rect")).toBeNull();
-	editor.destroy();
+    const editor = makeEditor();
+    const stop = registerSelectionRect(editor);
+
+    expect(domDocument.body.querySelector(".selection-rect")).not.toBeNull();
+
+    stop();
+
+    expect(domDocument.body.querySelector(".selection-rect")).toBeNull();
+
+    editor.destroy();
 });
 
 test("drag starting inside the editor selects blocks", () => {
-	const editor = makeEditor();
-	fakeRects(editor);
-	const stop = registerSelectionRect(editor);
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stop = registerSelectionRect(editor);
 
-	mouse("mousedown", 50, 10, editor.view.dom);
-	mouse("mousemove", 50, 40, domDocument);
-	mouse("mouseup", 50, 40, domDocument);
+    mouse({ type: "mousedown", x: 50, y: 10, target: editor.view.dom });
+    mouse({ type: "mousemove", x: 50, y: 40, target: domDocument });
+    mouse({ type: "mouseup", x: 50, y: 40, target: domDocument });
 
-	const children = Array.from(editor.view.dom.children);
-	expect(
-		(children[0] as HTMLElement).classList.contains("selected-block"),
-	).toBe(true);
-	expect(
-		(children[1] as HTMLElement).classList.contains("selected-block"),
-	).toBe(true);
-	expect(
-		(children[2] as HTMLElement).classList.contains("selected-block"),
-	).toBe(false);
-	expect(editor.state.selection.empty).toBe(true);
-	stop();
-	editor.destroy();
+    const children = [...editor.view.dom.children];
+
+    expect((children[0] as HTMLElement).classList.contains("selected-block")).toBe(true);
+    expect((children[1] as HTMLElement).classList.contains("selected-block")).toBe(true);
+    expect((children[2] as HTMLElement).classList.contains("selected-block")).toBe(false);
+    expect(editor.state.selection.empty).toBe(true);
+
+    stop();
+    editor.destroy();
 });

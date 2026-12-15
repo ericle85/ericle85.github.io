@@ -2,8 +2,8 @@ import type { JSONContent } from "@tiptap/core";
 import type { ManifestEntry } from "./nav";
 
 const EMPTY_DOC: JSONContent = {
-	type: "doc",
-	content: [{ type: "paragraph" }],
+    type: "doc",
+    content: [{ type: "paragraph" }],
 };
 
 let manifest: ManifestEntry[] = [];
@@ -13,92 +13,130 @@ const docs = new Map<string, JSONContent>();
 const listeners = new Set<() => void>();
 
 function notify(): void {
-	for (const listener of listeners) listener();
+    for (const listener of listeners) {
+        listener();
+    }
 }
 
-export function subscribe(listener: () => void): () => void {
-	listeners.add(listener);
-	return () => {
-		listeners.delete(listener);
-	};
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
 }
 
-export function getManifest(): ManifestEntry[] {
-	return manifest;
+function getManifest(): ManifestEntry[] {
+    return manifest;
 }
 
-export function setManifest(entries: ManifestEntry[]): void {
-	manifest = entries;
-	notify();
+function setManifest(entries: ManifestEntry[]): void {
+    manifest = entries;
+    notify();
 }
 
-export function getTitle(slug: string): string {
-	return manifest.find((entry) => entry.slug === slug)?.title ?? slug;
+function getTitle(slug: string): string {
+    return manifest.find((entry) => entry.slug === slug)?.title ?? slug;
 }
 
-export function getDoc(slug: string): JSONContent | undefined {
-	return docs.get(slug);
+function getDoc(slug: string): JSONContent | undefined {
+    return docs.get(slug);
 }
 
-export function setDoc(slug: string, doc: JSONContent): void {
-	docs.set(slug, doc);
+function setDoc(slug: string, doc: JSONContent): void {
+    docs.set(slug, doc);
 }
 
-export function setTitle(slug: string, title: string): void {
-	manifest = manifest.some((entry) => entry.slug === slug)
-		? manifest.map((entry) =>
-				entry.slug === slug ? { ...entry, title } : entry,
-			)
-		: [...manifest, { slug, title, parent: null }];
-	notify();
+function renameEntry(entry: ManifestEntry, slug: string, title: string): ManifestEntry {
+    if (entry.slug === slug) {
+        return { ...entry, title };
+    }
+    return entry;
 }
 
-export function hasDoc(slug: string): boolean {
-	return docs.has(slug);
+function setTitle(slug: string, title: string): void {
+    if (manifest.some((entry) => entry.slug === slug)) {
+        manifest = manifest.map((entry) => renameEntry(entry, slug, title));
+        notify();
+        return;
+    }
+    manifest = [...manifest, { slug, title, parent: null }];
+    notify();
+}
+
+function hasDoc(slug: string): boolean {
+    return docs.has(slug);
+}
+
+function isTakenSlug(slug: string): boolean {
+    return docs.has(slug) || manifest.some((entry) => entry.slug === slug);
 }
 
 function nextUntitledSlug(): string {
-	do {
-		untitledCount += 1;
-	} while (
-		docs.has(`untitled-${untitledCount}`) ||
-		manifest.some((entry) => entry.slug === `untitled-${untitledCount}`)
-	);
-	return `untitled-${untitledCount}`;
+    do {
+        untitledCount += 1;
+    } while (isTakenSlug(`untitled-${untitledCount}`));
+    return `untitled-${untitledCount}`;
 }
 
-export function addPage(parent: string | null): ManifestEntry {
-	const slug = nextUntitledSlug();
-	const entry: ManifestEntry = { slug, title: "Untitled", parent };
-	manifest = [...manifest, entry];
-	docs.set(slug, structuredClone(EMPTY_DOC));
-	notify();
-	return entry;
+function addPage(parent: string | null): ManifestEntry {
+    const slug = nextUntitledSlug();
+    const entry: ManifestEntry = { slug, title: "Untitled", parent };
+    manifest = [...manifest, entry];
+    docs.set(slug, structuredClone(EMPTY_DOC));
+    notify();
+    return entry;
+}
+
+async function fetchManifest(): Promise<ManifestEntry[]> {
+    const response = await fetch("/pages/index.json").catch(() => null);
+    if (response === null || !response.ok) {
+        return [];
+    }
+    return (await response.json().catch(() => null)) ?? [];
 }
 
 async function loadManifest(): Promise<void> {
-	try {
-		const response = await fetch("/pages/index.json");
-		if (response.ok) manifest = await response.json();
-	} catch {
-		manifest = [];
-	}
-	notify();
+    manifest = await fetchManifest();
+    notify();
 }
 
-export function ensureLoaded(): Promise<void> {
-	if (!loadPromise) loadPromise = loadManifest();
-	return loadPromise;
+function ensureLoaded(): Promise<void> {
+    if (!loadPromise) {
+        loadPromise = loadManifest();
+    }
+    return loadPromise;
 }
 
-export async function loadDoc(slug: string): Promise<boolean> {
-	if (docs.has(slug)) return true;
-	try {
-		const response = await fetch(`/pages/${slug}.json`);
-		if (!response.ok) return false;
-		docs.set(slug, await response.json());
-		return true;
-	} catch {
-		return false;
-	}
+async function fetchDoc(slug: string): Promise<JSONContent | null> {
+    const response = await fetch(`/pages/${slug}.json`).catch(() => null);
+    if (response === null || !response.ok) {
+        return null;
+    }
+    return await response.json().catch(() => null);
 }
+
+async function loadDoc(slug: string): Promise<boolean> {
+    if (docs.has(slug)) {
+        return true;
+    }
+    const doc = await fetchDoc(slug);
+    if (doc === null) {
+        return false;
+    }
+    docs.set(slug, doc);
+    return true;
+}
+
+export {
+    subscribe,
+    getManifest,
+    setManifest,
+    getTitle,
+    getDoc,
+    setDoc,
+    setTitle,
+    hasDoc,
+    addPage,
+    ensureLoaded,
+    loadDoc,
+};

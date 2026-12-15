@@ -1,39 +1,41 @@
 {
-	"name": "mywebsite",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"dev": "vite",
-		"build": "vite build && cp dist/index.html dist/404.html && cp -r pages dist/pages",
-		"preview": "vite preview",
-		"typecheck": "tsc --noEmit",
-		"test": "bun test",
-		"lint": "biome check .",
-		"site": "bun harness/site.ts",
-		"format": "biome check --write .",
-		"test:e2e": "bun harness/model/replay.ts"
-	},
-	"dependencies": {
-		"@tiptap/core": "^3.35.2",
-		"@tiptap/extension-heading": "^3.35.2",
-		"@tiptap/extension-horizontal-rule": "^3.35.2",
-		"@tiptap/extension-list": "^3.35.2",
-		"@tiptap/extension-paragraph": "^3.35.2",
-		"@tiptap/pm": "^3.35.2",
-		"@tiptap/react": "^3.35.2",
-		"@tiptap/starter-kit": "^3.35.2",
-		"@tiptap/suggestion": "^3.35.2",
-		"react": "^19.3.1",
-		"react-dom": "^19.3.1"
-	},
-	"devDependencies": {
-		"@biomejs/biome": "^2.6.11",
-		"@types/bun": "latest",
-		"@types/react": "^19.3.3",
-		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.1",
-		"happy-dom": "^21.0.4",
-		"typescript": "^7.0.2",
-		"vite": "^8.4.2"
-	}
+    "name": "mywebsite",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build && cp dist/index.html dist/404.html && cp -r pages dist/pages",
+        "preview": "vite preview",
+        "typecheck": "tsc --noEmit",
+        "test": "bun test",
+        "lint": "oxlint --config tooling/oxlint/config.json src harness vite.config.ts tooling/scripts && bun tooling/scripts/no-src-comments.ts && bun tooling/scripts/check-indentation.ts",
+        "site": "bun harness/site.ts",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check",
+        "test:e2e": "bun harness/model/replay-main.ts"
+    },
+    "dependencies": {
+        "@tiptap/core": "^3.35.2",
+        "@tiptap/extension-heading": "^3.35.2",
+        "@tiptap/extension-horizontal-rule": "^3.35.2",
+        "@tiptap/extension-list": "^3.35.2",
+        "@tiptap/extension-paragraph": "^3.35.2",
+        "@tiptap/pm": "^3.35.2",
+        "@tiptap/react": "^3.35.2",
+        "@tiptap/starter-kit": "^3.35.2",
+        "@tiptap/suggestion": "^3.35.2",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "@types/react": "^19.3.3",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.3.1",
+        "happy-dom": "^21.0.4",
+        "oxfmt": "^0.79.0",
+        "oxlint": "^1.94.0",
+        "typescript": "^7.0.2",
+        "vite": "^8.4.2"
+    }
 }

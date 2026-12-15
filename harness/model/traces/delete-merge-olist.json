@@ -1,72 +1,61 @@
 {
-	"states": [
-		{
-			"s": {
-				"op": "initDmergeOl",
-				"arg": "",
-				"route": "dmerge-ol",
-				"editing": false,
-				"query": "",
-				"active": -1,
-				"menu": [],
-				"hasChild": false,
-				"linkLabel": "Untitled",
-				"next": "",
-				"home": { "title": "Home", "blocks": [] },
-				"child": {
-					"title": "DmergeOl",
-					"blocks": [
-						"OL[LI[P:One],LI[P:Two]]",
-						"P:Gap",
-						"OL[LI[P:Three],LI[P:Four]]"
-					]
-				}
-			}
-		},
-		{
-			"s": {
-				"op": "toggle",
-				"arg": "",
-				"route": "dmerge-ol",
-				"editing": true,
-				"query": "",
-				"active": -1,
-				"menu": [],
-				"hasChild": false,
-				"linkLabel": "Untitled",
-				"next": "",
-				"home": { "title": "Home", "blocks": [] },
-				"child": {
-					"title": "DmergeOl",
-					"blocks": [
-						"OL[LI[P:One],LI[P:Two]]",
-						"P:Gap",
-						"OL[LI[P:Three],LI[P:Four]]"
-					]
-				}
-			}
-		},
-		{
-			"s": {
-				"op": "deleteBetween",
-				"arg": "",
-				"route": "dmerge-ol",
-				"editing": true,
-				"query": "",
-				"active": -1,
-				"menu": [],
-				"hasChild": false,
-				"linkLabel": "Untitled",
-				"next": "",
-				"home": { "title": "Home", "blocks": [] },
-				"child": {
-					"title": "DmergeOl",
-					"blocks": [
-						"OL[LI[P:One],LI[P:Two],LI[P:Three],LI[P:Four]]",
-						"P:"
-					]
-				}
-			}
-		}
-	]
+    "states": [
+        {
+            "s": {
+                "op": "initDmergeOl",
+                "arg": "",
+                "route": "dmerge-ol",
+                "editing": false,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "home": { "title": "Home", "blocks": [] },
+                "child": {
+                    "title": "DmergeOl",
+                    "blocks": ["OL[LI[P:One],LI[P:Two]]", "P:Gap", "OL[LI[P:Three],LI[P:Four]]"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "toggle",
+                "arg": "",
+                "route": "dmerge-ol",
+                "editing": true,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "home": { "title": "Home", "blocks": [] },
+                "child": {
+                    "title": "DmergeOl",
+                    "blocks": ["OL[LI[P:One],LI[P:Two]]", "P:Gap", "OL[LI[P:Three],LI[P:Four]]"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "deleteBetween",
+                "arg": "",
+                "route": "dmerge-ol",
+                "editing": true,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "home": { "title": "Home", "blocks": [] },
+                "child": {
+                    "title": "DmergeOl",
+                    "blocks": ["OL[LI[P:One],LI[P:Two],LI[P:Three],LI[P:Four]]", "P:"]
+                }
+            }
+        }
+    ]
 }

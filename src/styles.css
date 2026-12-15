@@ -1,248 +1,247 @@
 body {
-	margin: 0;
-	background: #fff;
-	color: #37352f;
-	font-family:
-		-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-	line-height: 1.6;
+    margin: 0;
+    background: #fff;
+    color: #37352f;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.6;
 }
 
 .app {
-	max-width: 700px;
-	margin: 0 auto;
-	padding: 8vh 24px;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 8vh 24px;
 }
 
 .breadcrumbs {
-	position: fixed;
-	top: 10px;
-	left: 14px;
-	font-size: 14px;
-	color: #9b9a97;
+    position: fixed;
+    top: 10px;
+    left: 14px;
+    font-size: 14px;
+    color: #9b9a97;
 }
 
 .breadcrumbs a {
-	color: inherit;
-	text-decoration: none;
+    color: inherit;
+    text-decoration: none;
 }
 
 .breadcrumbs a:hover {
-	text-decoration: underline;
+    text-decoration: underline;
 }
 
 .breadcrumbs .sep {
-	margin: 0 6px;
+    margin: 0 6px;
 }
 
 .edit-btn {
-	position: fixed;
-	top: 10px;
-	right: 14px;
-	border: none;
-	background: none;
-	font-size: 16px;
-	cursor: pointer;
-	opacity: 0.35;
+    position: fixed;
+    top: 10px;
+    right: 14px;
+    border: none;
+    background: none;
+    font-size: 16px;
+    cursor: pointer;
+    opacity: 0.35;
 }
 
 .edit-btn:hover {
-	opacity: 1;
+    opacity: 1;
 }
 
 .page-title {
-	display: block;
-	box-sizing: border-box;
-	width: 100%;
-	margin: 0 0 8px;
-	padding: 0;
-	border: none;
-	background: none;
-	outline: none;
-	font-family: inherit;
-	font-size: 2.4em;
-	font-weight: 700;
-	line-height: 1.2;
-	color: #37352f;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 2.4em;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #37352f;
 }
 
 h1.page-title:empty::before {
-	content: "New page";
-	color: #9b9a97;
+    content: "New page";
+    color: #9b9a97;
 }
 
 .page-title::placeholder {
-	color: #9b9a97;
+    color: #9b9a97;
 }
 
 .ProseMirror {
-	min-height: 50vh;
-	outline: none;
+    min-height: 50vh;
+    outline: none;
 }
 
 .ProseMirror [data-ghost] {
-	position: relative;
+    position: relative;
 }
 
 .ProseMirror [data-ghost]::before {
-	content: attr(data-ghost);
-	color: #9b9a97;
-	position: absolute;
-	left: 0;
-	top: 0;
-	pointer-events: none;
+    content: attr(data-ghost);
+    color: #9b9a97;
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
 }
 
 .ProseMirror h1 {
-	font-size: 1.8em;
-	margin: 0.8em 0 0.4em;
+    font-size: 1.8em;
+    margin: 0.8em 0 0.4em;
 }
 
 .ProseMirror h2 {
-	font-size: 1.4em;
-	margin: 0.8em 0 0.4em;
+    font-size: 1.4em;
+    margin: 0.8em 0 0.4em;
 }
 
 .ProseMirror h3 {
-	font-size: 1.15em;
-	margin: 0.8em 0 0.4em;
+    font-size: 1.15em;
+    margin: 0.8em 0 0.4em;
 }
 
 .ProseMirror p {
-	margin: 0.5em 0;
+    margin: 0.5em 0;
 }
 
 .ProseMirror ul,
 .ProseMirror ol {
-	padding-left: 1.4em;
-	margin: 0.5em 0;
+    padding-left: 1.4em;
+    margin: 0.5em 0;
 }
 
 .ProseMirror blockquote {
-	border-left: 3px solid #e3e2e0;
-	margin: 0.6em 0;
-	padding-left: 14px;
-	color: #787774;
+    border-left: 3px solid #e3e2e0;
+    margin: 0.6em 0;
+    padding-left: 14px;
+    color: #787774;
 }
 
 .ProseMirror code {
-	background: #f1f0ef;
-	border-radius: 3px;
-	padding: 2px 4px;
-	font-size: 0.9em;
+    background: #f1f0ef;
+    border-radius: 3px;
+    padding: 2px 4px;
+    font-size: 0.9em;
 }
 
 .ProseMirror hr {
-	border: none;
-	border-top: 1px solid #e3e2e0;
-	margin: 1.2em 0;
+    border: none;
+    border-top: 1px solid #e3e2e0;
+    margin: 1.2em 0;
 }
 
 a[data-subpage] {
-	color: #37352f;
-	text-decoration: underline;
-	text-underline-offset: 3px;
-	cursor: pointer;
-	border-radius: 3px;
-	padding: 1px 2px;
-	margin: 0 -2px;
+    color: #37352f;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    border-radius: 3px;
+    padding: 1px 2px;
+    margin: 0 -2px;
 }
 
 a[data-subpage]:hover {
-	background: #e8e7e4;
+    background: #e8e7e4;
 }
 
 .drag-handle {
-	position: fixed;
-	transform: translateY(-50%);
-	border: none;
-	background: none;
-	padding: 2px 4px;
-	color: #9b9a97;
-	font-size: 12px;
-	line-height: 1;
-	cursor: grab;
-	opacity: 0.6;
-	z-index: 50;
+    position: fixed;
+    transform: translateY(-50%);
+    border: none;
+    background: none;
+    padding: 2px 4px;
+    color: #9b9a97;
+    font-size: 12px;
+    line-height: 1;
+    cursor: grab;
+    opacity: 0.6;
+    z-index: 50;
 }
 
 .drag-handle:hover {
-	opacity: 1;
+    opacity: 1;
 }
 
 .drop-indicator {
-	position: fixed;
-	height: 3px;
-	border-radius: 2px;
-	background: #37352f;
-	pointer-events: none;
-	z-index: 50;
+    position: fixed;
+    height: 3px;
+    border-radius: 2px;
+    background: #37352f;
+    pointer-events: none;
+    z-index: 50;
 }
 
 .ProseMirror .dragging {
-	opacity: 0.4;
+    opacity: 0.4;
 }
 
 .selection-rect {
-	position: fixed;
-	background: rgba(35, 131, 226, 0.12);
-	pointer-events: none;
-	z-index: 55;
+    position: fixed;
+    background: rgba(35, 131, 226, 0.12);
+    pointer-events: none;
+    z-index: 55;
 }
 
 .ProseMirror .selected-block {
-	background: rgba(35, 131, 226, 0.16);
+    background: rgba(35, 131, 226, 0.16);
 }
 
 .drag-ghost {
-	position: fixed;
-	pointer-events: none;
-	opacity: 0.25;
-	z-index: 60;
+    position: fixed;
+    pointer-events: none;
+    opacity: 0.25;
+    z-index: 60;
 }
 
 .drag-ghost.ProseMirror {
-	min-height: 0;
-	position: fixed;
+    min-height: 0;
+    position: fixed;
 }
 
 .drag-ghost.ProseMirror > * {
-	margin: 0;
+    margin: 0;
 }
 
 .slash-menu {
-	background: #fff;
-	border: 1px solid #e3e2e0;
-	border-radius: 8px;
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-	padding: 4px;
-	min-width: 240px;
-	max-height: 320px;
-	overflow-y: auto;
-	font-size: 14px;
-	z-index: 100;
+    background: #fff;
+    border: 1px solid #e3e2e0;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 4px;
+    min-width: 240px;
+    max-height: 320px;
+    overflow-y: auto;
+    font-size: 14px;
+    z-index: 100;
 }
 
 .slash-item {
-	display: block;
-	width: 100%;
-	text-align: left;
-	border: none;
-	background: none;
-	padding: 6px 10px;
-	border-radius: 4px;
-	cursor: pointer;
-	color: #37352f;
-	font: inherit;
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: none;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #37352f;
+    font: inherit;
 }
 
 .slash-item.active {
-	background: #f1f0ef;
+    background: #f1f0ef;
 }
 
 .slash-hint {
-	padding: 6px 10px;
-	font-size: 12px;
-	color: #9b9a97;
-	border-top: 1px solid #e3e2e0;
-	margin-top: 4px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #9b9a97;
+    border-top: 1px solid #e3e2e0;
+    margin-top: 4px;
 }

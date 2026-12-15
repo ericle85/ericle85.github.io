@@ -1,0 +1,67 @@
+import type { Editor, JSONContent } from "@tiptap/core";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { type ReactElement, type RefObject, useEffect } from "react";
+import { baseExtensions } from "../lib/extensions";
+import { GhostText } from "./blocks/ghost-text";
+import { registerDragHandle } from "./drag-handle";
+import { registerSelectionRect } from "./selection-rect";
+import { registerSlashMenu } from "./slash-menu";
+
+interface PageEditorProps {
+    slug: string;
+    doc: JSONContent;
+    editable: boolean;
+    editorRef: RefObject<Editor | null>;
+    onDocChange: (doc: JSONContent) => void;
+}
+
+function extensionsFor(editable: boolean) {
+    if (editable) {
+        return [...baseExtensions, GhostText];
+    }
+    return baseExtensions;
+}
+
+function registerEditorExtras(editor: Editor | null, editable: boolean): (() => void) | null {
+    if (!editor || !editable) {
+        return null;
+    }
+    const stopDrag = registerDragHandle(editor);
+    const stopRect = registerSelectionRect(editor);
+    return () => {
+        stopDrag();
+        stopRect();
+    };
+}
+
+function clearEditorRef(editorRef: RefObject<Editor | null>) {
+    editorRef.current = null;
+}
+
+function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorProps): ReactElement {
+    const editor = useEditor({
+        extensions: extensionsFor(editable),
+        content: doc,
+        editable,
+        onUpdate: ({ editor: live }) => onDocChange(live.getJSON()),
+    });
+
+    useEffect(() => {
+        registerSlashMenu(editor, slug);
+    }, [editor, slug]);
+
+    useEffect(() => {
+        const stop = registerEditorExtras(editor, editable);
+        return () => stop?.();
+    }, [editor, editable]);
+
+    useEffect(() => {
+        editorRef.current = editor;
+        return () => clearEditorRef(editorRef);
+    }, [editor, editorRef]);
+
+    return <EditorContent editor={editor} />;
+}
+
+export { PageEditor };
+export type { PageEditorProps };
