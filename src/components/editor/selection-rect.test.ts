@@ -3,11 +3,11 @@ import { Window } from "happy-dom";
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { registerSelectionRect } from "./selection-rect";
-import { Text } from "./blocks/text";
-import { Header } from "./blocks/header";
-import { ListItem } from "./blocks/list";
-import { Divider } from "./blocks/divider";
-import { Subpage } from "./blocks/subpage";
+import { Text } from "../blocks/text";
+import { Header } from "../blocks/header";
+import { ListItem } from "../blocks/list";
+import { Divider } from "../blocks/divider";
+import { Subpage } from "../blocks/subpage";
 
 const domWindow = new Window({
     url: "http://localhost/",

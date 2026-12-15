@@ -12,10 +12,10 @@ import { breadcrumbTrail } from "../lib/nav";
 import { navigate, useSlug } from "../lib/router";
 import { ensureLoaded, getDoc, getManifest, loadDoc, setDoc, subscribe } from "../lib/store";
 import { Breadcrumbs } from "./breadcrumbs";
-import { indentText, outdentText } from "./indent";
-import { PageEditor } from "./page-editor";
+import { indentText, outdentText } from "./editor/indent";
+import { PageEditor } from "./editor/page-editor";
 import { PageTitleDisplay } from "./page-title";
-import { isSlashMenuOpen } from "./slash-menu";
+import { isSlashMenuOpen } from "./slash-menu/slash-menu";
 
 interface PageState {
     slug: string;

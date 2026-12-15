@@ -8,7 +8,7 @@ import {
     orderedList,
     para,
     paraText,
-} from "./editor-test-helpers";
+} from "../editor/editor-test-helpers";
 import { moveBlock, moveBlockMergingLists } from "./drag-handle-moves";
 import { docOf, itemTexts, makeDragEditor, textDoc, texts, types } from "./drag-handle-test-helpers";
 

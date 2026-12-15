@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { Paragraph } from "@tiptap/extension-paragraph";
-import { outdentText } from "../indent";
+import { outdentText } from "../editor/indent";
 
 const textGhostText = "Press / to insert blocks";
 

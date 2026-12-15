@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
-import { addPage } from "../lib/store";
+import { addPage } from "../../lib/store";
 
 interface SlashItem {
     id: string;

@@ -1,13 +1,13 @@
 import { Editor, type AnyExtension } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Window } from "happy-dom";
-import { Divider } from "./blocks/divider";
-import { GhostText } from "./blocks/ghost-text";
-import { Header } from "./blocks/header";
-import { ListItem } from "./blocks/list";
-import { Subpage } from "./blocks/subpage";
-import { Text } from "./blocks/text";
-import { mergeAdjacentLists } from "../lib/extensions";
+import { Divider } from "../blocks/divider";
+import { GhostText } from "../blocks/ghost-text";
+import { Header } from "../blocks/header";
+import { ListItem } from "../blocks/list";
+import { Subpage } from "../blocks/subpage";
+import { Text } from "../blocks/text";
+import { mergeAdjacentLists } from "../../lib/extensions";
 
 const domWindow = new Window({
     url: "http://localhost/",

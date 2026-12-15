@@ -1,11 +1,11 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { type ReactElement, type RefObject, useEffect } from "react";
-import { baseExtensions } from "../lib/extensions";
-import { GhostText } from "./blocks/ghost-text";
-import { registerDragHandle } from "./drag-handle";
+import { baseExtensions } from "../../lib/extensions";
+import { GhostText } from "../blocks/ghost-text";
+import { registerDragHandle } from "../drag-handle/drag-handle";
 import { registerSelectionRect } from "./selection-rect";
-import { registerSlashMenu } from "./slash-menu";
+import { registerSlashMenu } from "../slash-menu/slash-menu";
 
 interface PageEditorProps {
     slug: string;
