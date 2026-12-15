@@ -30,8 +30,13 @@ for (const [key, value] of Object.entries({
 
 const { Editor } = await import("@tiptap/core");
 const { default: StarterKit } = await import("@tiptap/starter-kit");
-const { moveBlock, moveListItem, moveListItemToNewList, registerDragHandle } =
-	await import("./drag-handle");
+const {
+	moveBlock,
+	moveListItem,
+	moveListItemToNewList,
+	registerDragHandle,
+	splitListAt,
+} = await import("./drag-handle");
 const { Text } = await import("./blocks/text");
 const { Header } = await import("./blocks/header");
 const { ListItem } = await import("./blocks/list");
@@ -189,6 +194,8 @@ function itemPos(editor: InstanceType<typeof Editor>, index: number): number {
 function itemTexts(editor: InstanceType<typeof Editor>): string[] {
 	const out: string[] = [];
 	editor.state.doc.forEach((list) => {
+		if (list.type.name !== "bulletList" && list.type.name !== "orderedList")
+			return;
 		list.forEach((item) => {
 			let text = "";
 			item.descendants((node) => {
@@ -657,6 +664,112 @@ test("moveListItemToNewList keeps the ordered-list type", () => {
 	editor.destroy();
 });
 
+test("splitListAt splits a list and inserts the block between the halves", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "top" }] },
+			{
+				type: "bulletList",
+				content: ["a", "b", "c"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "bottom" }] },
+		],
+	});
+	expect(splitListAt(editor, 1, itemPos(editor, 1), 0)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"bulletList",
+		"paragraph",
+		"bulletList",
+		"paragraph",
+	]);
+	expect(json.content[0].content).toHaveLength(1);
+	expect(json.content[2].content).toHaveLength(2);
+	expect(itemTexts(editor)).toEqual(["a", "b", "c"]);
+	expect(json.content[1].content[0].text).toBe("top");
+	expect(json.content[3].content[0].text).toBe("bottom");
+	editor.destroy();
+});
+
+test("splitListAt works when the dragged block sits after the list", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: ["a", "b", "c"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "tail" }] },
+		],
+	});
+	expect(splitListAt(editor, 0, itemPos(editor, 2), 1)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"bulletList",
+		"paragraph",
+		"bulletList",
+	]);
+	expect(json.content[0].content).toHaveLength(2);
+	expect(json.content[2].content).toHaveLength(1);
+	expect(itemTexts(editor)).toEqual(["a", "b", "c"]);
+	editor.destroy();
+});
+
+test("splitListAt continues ordered-list numbering in the second half", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "top" }] },
+			{
+				type: "orderedList",
+				attrs: { start: 1 },
+				content: ["a", "b", "c", "d"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+		],
+	});
+	expect(splitListAt(editor, 1, itemPos(editor, 2), 0)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"orderedList",
+		"paragraph",
+		"orderedList",
+	]);
+	expect(json.content[0].content).toHaveLength(2);
+	expect(json.content[2].content).toHaveLength(2);
+	expect(json.content[0].attrs.start).toBe(1);
+	expect(json.content[2].attrs.start).toBe(3);
+	editor.destroy();
+});
+
+test("splitListAt rejects a split before the first item and non-list targets", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "top" }] },
+			{
+				type: "bulletList",
+				content: ["a", "b"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+		],
+	});
+	expect(splitListAt(editor, 1, itemPos(editor, 0), 0)).toBe(false);
+	expect(splitListAt(editor, 0, itemPos(editor, 0), 1)).toBe(false);
+	editor.destroy();
+});
+
 test("dragging a bullet away from its list starts a new list", () => {
 	const editor = makeEditor({
 		type: "doc",
@@ -761,7 +874,7 @@ test("drag handle treats each bullet as its own block and reorders on drop", () 
 	}
 });
 
-test("drop indicator hides when a block is dropped inside a list", () => {
+test("dropping a block inside a list splits the list", () => {
 	const editor = makeEditor({
 		type: "doc",
 		content: [
@@ -830,13 +943,11 @@ test("drop indicator hides when a block is dropped inside a list", () => {
 				}),
 			);
 		move(100);
-		expect(indicator?.style.display).toBe("none");
-
-		move(130);
 		expect(indicator?.style.display).toBe("block");
 
-		mouse(domDocument, "mouseup", 130);
-		expect(types(editor)).toEqual(["bulletList", "paragraph"]);
+		mouse(domDocument, "mouseup", 100);
+		expect(types(editor)).toEqual(["bulletList", "paragraph", "bulletList"]);
+		expect(itemTexts(editor)).toEqual(["a", "b"]);
 	} finally {
 		cleanup?.();
 		editor.destroy();

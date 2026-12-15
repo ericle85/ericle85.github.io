@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import type { NodeType } from "@tiptap/pm/model";
+import { Fragment, type NodeType, type Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 
 export function moveBlock(editor: Editor, from: number, to: number): boolean {
@@ -124,6 +124,63 @@ export function moveListItemToNewList(
 	return true;
 }
 
+export function splitListAt(
+	editor: Editor,
+	listDocIndex: number,
+	splitPos: number,
+	blockFrom: number,
+): boolean {
+	const { doc } = editor.state;
+	if (listDocIndex < 0 || listDocIndex >= doc.childCount) return false;
+	if (blockFrom < 0 || blockFrom >= doc.childCount) return false;
+	if (listDocIndex === blockFrom) return false;
+	const list = doc.child(listDocIndex);
+	const blockNode = doc.child(blockFrom);
+	if (!isListType(list.type.name) || isListType(blockNode.type.name))
+		return false;
+	const items: PMNode[] = [];
+	let listPos = 0;
+	for (let i = 0; i < listDocIndex; i += 1) listPos += doc.child(i).nodeSize;
+	let splitIndex = 0;
+	list.forEach((item, offset) => {
+		items.push(item);
+		if (listPos + 1 + offset < splitPos) splitIndex += 1;
+	});
+	if (splitIndex <= 0 || splitIndex >= list.childCount) return false;
+	const blockSize = blockNode.nodeSize;
+	let blockPos = 0;
+	for (let i = 0; i < blockFrom; i += 1) blockPos += doc.child(i).nodeSize;
+	const listSize = list.nodeSize;
+	const firstHalf = list.type.create(list.attrs, items.slice(0, splitIndex));
+	let secondAttrs = list.attrs;
+	if (list.type.name === "orderedList")
+		secondAttrs = {
+			...list.attrs,
+			start: (list.attrs.start ?? 1) + splitIndex,
+		};
+	const secondHalf = list.type.create(secondAttrs, items.slice(splitIndex));
+	editor.commands.command(({ tr, dispatch }) => {
+		tr.setMeta("skipTrailingNode", true);
+		tr.delete(blockPos, blockPos + blockSize);
+		const insertAt = blockPos < listPos ? listPos - blockSize : listPos;
+		tr.replaceWith(
+			insertAt,
+			insertAt + listSize,
+			Fragment.fromArray([firstHalf, blockNode, secondHalf]),
+		);
+		tr.setSelection(
+			TextSelection.near(
+				tr.doc.resolve(
+					Math.min(insertAt + firstHalf.nodeSize + 1, tr.doc.content.size),
+				),
+			),
+		);
+		if (dispatch) dispatch(tr);
+		return true;
+	});
+	return true;
+}
+
 type Unit = {
 	el: HTMLElement;
 	pos: number;
@@ -136,6 +193,7 @@ type Drop =
 	| { type: "block"; to: number }
 	| { type: "item"; targetPos: number; after: boolean }
 	| { type: "newList"; targetIndex: number }
+	| { type: "splitList"; listDocIndex: number; splitPos: number }
 	| null;
 
 function isListType(name: string): boolean {
@@ -165,7 +223,15 @@ function resolveDrop(us: Unit[], dragFrom: number, slot: number): Drop {
 	}
 	let to: number;
 	if (next) {
-		if (next.listType && prev?.listType === next.listType) return null;
+		if (next.listType && prev?.listType === next.listType) {
+			if (prev.docIndex === next.docIndex)
+				return {
+					type: "splitList",
+					listDocIndex: next.docIndex,
+					splitPos: next.pos,
+				};
+			return null;
+		}
 		to = next.docIndex;
 	} else {
 		if (!prev) return null;
@@ -380,6 +446,8 @@ export function registerDragHandle(editor: Editor): () => void {
 			moveListItem(editor, unit.pos, drop.targetPos, drop.after);
 		} else if (drop.type === "newList") {
 			moveListItemToNewList(editor, unit.pos, drop.targetIndex);
+		} else if (drop.type === "splitList") {
+			splitListAt(editor, drop.listDocIndex, drop.splitPos, unit.docIndex);
 		} else {
 			moveBlock(editor, unit.docIndex, drop.to);
 		}
