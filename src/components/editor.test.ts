@@ -569,3 +569,57 @@ test("a non-deleting change does not merge adjacent lists", () => {
 	).toHaveLength(2);
 	editor.destroy();
 });
+
+async function typeListMarker(
+	editor: InstanceType<typeof Editor>,
+	marker: string,
+) {
+	editor.commands.focus();
+	editor.commands.insertContentAt({ from: 1, to: 1 }, marker, {
+		applyInputRules: true,
+	});
+	await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+test("backspace on an empty bullet list item lifts it back to a text block", async () => {
+	const editor = makeEditor();
+	await typeListMarker(editor, "- ");
+	expect(editor.state.doc.child(0).type.name).toBe("bulletList");
+	keydown(editor, "Backspace");
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(doc.content[0].type).toBe("paragraph");
+	expect(doc.content[0].content).toBeUndefined();
+	expect(editor.view.dom.querySelector("p")?.getAttribute("data-ghost")).toBe(
+		"Press / to insert blocks",
+	);
+	editor.destroy();
+});
+
+test("backspace on an empty numbered list item lifts it back to a text block", async () => {
+	const editor = makeEditor();
+	await typeListMarker(editor, "1. ");
+	expect(editor.state.doc.child(0).type.name).toBe("orderedList");
+	keydown(editor, "Backspace");
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(doc.content[0].type).toBe("paragraph");
+	expect(doc.content[0].content).toBeUndefined();
+	editor.destroy();
+});
+
+test("backspace on a non-empty list item does not lift it out of the list", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [{ type: "listItem", content: [orderedItem("hi")] }],
+			},
+		],
+	});
+	editor.commands.setTextSelection(5);
+	keydown(editor, "Backspace");
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(doc.content[0].type).toBe("bulletList");
+	editor.destroy();
+});

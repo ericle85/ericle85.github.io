@@ -7,6 +7,23 @@ export const ListItem = TiptapListItem.extend({
 	content: "paragraph? block*",
 	addKeyboardShortcuts() {
 		return {
+			Backspace: () => {
+				const { editor } = this;
+				const { state } = editor;
+				const { $from, empty } = state.selection;
+				if (!empty) return false;
+				if (
+					$from.parent.type.name !== "paragraph" ||
+					$from.parent.content.size > 0
+				)
+					return false;
+				const itemDepth = $from.depth - 1;
+				if (itemDepth < 0 || $from.node(itemDepth).type.name !== "listItem")
+					return false;
+				if ($from.node(itemDepth).childCount !== 1) return false;
+				if ($from.index(itemDepth) !== 0) return false;
+				return editor.commands.liftListItem("listItem");
+			},
 			Enter: () => {
 				const { editor } = this;
 				const { state } = editor;

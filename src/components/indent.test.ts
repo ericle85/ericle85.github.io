@@ -59,6 +59,12 @@ function makeEditor(content: object): InstanceType<typeof Editor> {
 	});
 }
 
+function keydown(editor: InstanceType<typeof Editor>, key: string): boolean {
+	return editor.view.dom.dispatchEvent(
+		new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+	);
+}
+
 function para(text?: string): object {
 	return text === undefined
 		? { type: "paragraph" }
@@ -191,6 +197,32 @@ test("Shift-Tab does nothing for a non-indented text block", () => {
 	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
 	expect(outdentText(editor)).toBe(false);
 	expect(indentOf(editor, 1)).toBe(0);
+	editor.destroy();
+});
+
+test("Backspace on an empty indented text block outdents it one level", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [para("a"), { type: "paragraph", attrs: { indent: 2 } }],
+	});
+	cursorInContentOf(editor, editor.state.doc.child(0).nodeSize);
+	keydown(editor, "Backspace");
+	expect(indentOf(editor, 1)).toBe(1);
+	keydown(editor, "Backspace");
+	expect(indentOf(editor, 1)).toBe(0);
+	editor.destroy();
+});
+
+test("Backspace on an empty non-indented text block is left to the default", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [para("a"), para("b"), { type: "paragraph" }],
+	});
+	const pos =
+		editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize;
+	cursorInContentOf(editor, pos);
+	keydown(editor, "Backspace");
+	expect(editor.state.doc.childCount).toBe(2);
 	editor.destroy();
 });
 
