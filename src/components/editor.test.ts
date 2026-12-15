@@ -46,6 +46,7 @@ const { ListItem } = await import("./blocks/list");
 const { Divider } = await import("./blocks/divider");
 const { GhostText } = await import("./blocks/ghost-text");
 const { Block } = await import("./blocks/block");
+const { mergeAdjacentLists } = await import("../lib/extensions");
 const store = await import("../lib/store");
 const { insertBlockAtTop } = await import("../lib/editor");
 
@@ -67,6 +68,7 @@ function makeEditor(): InstanceType<typeof Editor> {
 			Divider,
 			Subpage,
 			GhostText,
+			mergeAdjacentLists,
 		],
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	});
@@ -445,5 +447,119 @@ test("subpage slash action creates a page and inserts a reference", () => {
 	expect(store.getTitle(slug)).toBe("Untitled");
 	expect(doc.content[1]).toEqual({ type: "paragraph" });
 	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+function orderedItem(text: string) {
+	return {
+		type: "listItem",
+		content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+	};
+}
+
+test("deleting a block between two ordered lists merges them and renumbers", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "orderedList",
+				attrs: { start: 5 },
+				content: [orderedItem("one"), orderedItem("two")],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "middle" }] },
+			{
+				type: "orderedList",
+				attrs: { start: 1 },
+				content: [orderedItem("three"), orderedItem("four")],
+			},
+		],
+	});
+	let paraPos = -1;
+	let paraSize = 0;
+	editor.state.doc.forEach((node, pos) => {
+		if (node.type.name === "paragraph" && node.textContent === "middle") {
+			paraPos = pos;
+			paraSize = node.nodeSize;
+		}
+	});
+	editor.commands.setTextSelection(paraPos + 10);
+	editor.commands.deleteRange({ from: paraPos, to: paraPos + paraSize });
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	const lists = doc.content.filter(
+		(node: { type: string }) => node.type === "orderedList",
+	);
+	expect(lists).toHaveLength(1);
+	expect(lists[0].attrs.start).toBe(5);
+	expect(
+		lists[0].content.map(
+			(item: { content: { content: { text: string }[] }[] }) =>
+				item.content[0]?.content[0]?.text,
+		),
+	).toEqual(["one", "two", "three", "four"]);
+	expect(editor.state.selection.$from.node(-1)?.textContent).toBe("three");
+	editor.destroy();
+});
+
+test("deleting a block between two bullet lists merges them", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [orderedItem("a"), orderedItem("b")],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "middle" }] },
+			{
+				type: "bulletList",
+				content: [orderedItem("c")],
+			},
+		],
+	});
+	let paraPos = -1;
+	let paraSize = 0;
+	editor.state.doc.forEach((node, pos) => {
+		if (node.type.name === "paragraph" && node.textContent === "middle") {
+			paraPos = pos;
+			paraSize = node.nodeSize;
+		}
+	});
+	editor.commands.deleteRange({ from: paraPos, to: paraPos + paraSize });
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	const lists = doc.content.filter(
+		(node: { type: string }) => node.type === "bulletList",
+	);
+	expect(lists).toHaveLength(1);
+	expect(lists[0].content).toHaveLength(3);
+	editor.destroy();
+});
+
+test("a non-deleting change does not merge adjacent lists", () => {
+	const editor = makeEditor();
+	editor.commands.setContent({
+		type: "doc",
+		content: [
+			{
+				type: "orderedList",
+				content: [orderedItem("one")],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "middle" }] },
+			{
+				type: "orderedList",
+				content: [orderedItem("two")],
+			},
+		],
+	});
+	let midPos = -1;
+	editor.state.doc.forEach((node, pos) => {
+		if (node.type.name === "paragraph" && node.textContent === "middle")
+			midPos = pos;
+	});
+	editor.commands.insertContentAt({ from: midPos + 1, to: midPos + 1 }, "x");
+	const doc = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(
+		doc.content.filter((node: { type: string }) => node.type === "orderedList"),
+	).toHaveLength(2);
 	editor.destroy();
 });

@@ -25,6 +25,7 @@ const KEY_DEFINITIONS: Record<
 	Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
 	Escape: { key: "Escape", code: "Escape", keyCode: 27 },
 	Backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
+	Delete: { key: "Delete", code: "Delete", keyCode: 46 },
 	Space: { key: " ", code: "Space", keyCode: 32, text: " " },
 	ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
 	ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },

@@ -40,6 +40,13 @@ const bulletList = (...items: string[]) => ({
 		content: [paragraph(text)],
 	})),
 });
+const orderedList = (...items: string[]) => ({
+	type: "orderedList",
+	content: items.map((text) => ({
+		type: "listItem",
+		content: [paragraph(text)],
+	})),
+});
 const fixture = {
 	type: "doc",
 	content: [
@@ -65,8 +72,26 @@ const olistFixture = {
 		},
 	],
 };
+const dmergeFixture = {
+	type: "doc",
+	content: [
+		bulletList("One", "Two"),
+		paragraph("Gap"),
+		bulletList("Three", "Four"),
+	],
+};
+const dmergeOlistFixture = {
+	type: "doc",
+	content: [
+		orderedList("One", "Two"),
+		paragraph("Gap"),
+		orderedList("Three", "Four"),
+	],
+};
 const splitTrace = join(import.meta.dir, "traces/split-olist.json");
 const mergeTrace = join(import.meta.dir, "traces/merge-olist.json");
+const deleteTrace = join(import.meta.dir, "traces/delete-merge.json");
+const deleteOlTrace = join(import.meta.dir, "traces/delete-merge-olist.json");
 
 async function serve() {
 	const vite = await createServer({
@@ -83,12 +108,18 @@ async function serve() {
 								? [
 										{ slug: "home", title: "Home", parent: null },
 										{ slug: "olist", title: "Olist", parent: "home" },
+										{ slug: "dmerge", title: "Dmerge", parent: "home" },
+										{ slug: "dmerge-ol", title: "DmergeOl", parent: "home" },
 									]
 								: req.url === "/pages/home.json"
 									? fixture
 									: req.url === "/pages/olist.json"
 										? olistFixture
-										: undefined;
+										: req.url === "/pages/dmerge.json"
+											? dmergeFixture
+											: req.url === "/pages/dmerge-ol.json"
+												? dmergeOlistFixture
+												: undefined;
 						res.statusCode = data ? 200 : 404;
 						res.setHeader("Content-Type", "application/json");
 						res.end(JSON.stringify(data ?? null));
@@ -162,6 +193,23 @@ async function perform(
 	switch (op) {
 		case "initOlist":
 			return browser.navigate(`${url}/olist`);
+		case "initDmerge":
+			return browser.navigate(`${url}/dmerge`);
+		case "initDmergeOl":
+			return browser.navigate(`${url}/dmerge-ol`);
+		case "deleteBetween": {
+			await browser.click(`${editor} > p`);
+			await browser.eval(`(() => {
+				const p = document.querySelector(".tiptap > p");
+				const range = document.createRange();
+				range.selectNodeContents(p);
+				const sel = getSelection();
+				sel.removeAllRanges();
+				sel.addRange(range);
+			})()`);
+			await browser.press("Backspace");
+			return browser.press("Delete");
+		}
 		case "splitListDrag": {
 			const from = (await browser.eval(`(() => {
 				const el = Array.from(document.querySelectorAll(".tiptap > p")).find(p => p.textContent === "Gap");
@@ -435,25 +483,10 @@ async function main(paths: string[], video?: string) {
 					.map((file) => join(dir, file))
 			: paths;
 		assert(generated.length, "Quint produced no traces");
-		const files = dir ? [...generated, splitTrace, mergeTrace] : generated;
-		let selected = files;
-		if (video && !paths.length) {
-			selected = [splitTrace, mergeTrace];
-		} else if (video) {
-			const lengths: [string, number][] = [];
-			for (const file of files) {
-				const { states } = (await Bun.file(file).json()) as Trace;
-				lengths.push([file, states.length]);
-			}
-			lengths.sort((a, b) => b[1] - a[1]);
-			const [longest] = lengths;
-			if (longest) {
-				selected = [longest[0]];
-				console.log(
-					`recording longest trace: ${longest[0]} (${longest[1]} steps)`,
-				);
-			}
-		}
+		const files = dir
+			? [...generated, splitTrace, mergeTrace, deleteTrace, deleteOlTrace]
+			: generated;
+		const selected = video && !paths.length ? [splitTrace, mergeTrace] : files;
 		const { vite, url } = await serve();
 		try {
 			const browser = await launchBrowser();
