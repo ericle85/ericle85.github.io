@@ -1,5 +1,6 @@
 import { sleep } from "bun";
 import { expect, test } from "bun:test";
+import { TextSelection } from "@tiptap/pm/state";
 import { Block } from "../blocks/block";
 import { getDoc, getTitle } from "../../lib/store";
 import { insertBlockAtTop } from "../../lib/editor";
@@ -57,6 +58,60 @@ test("typing / opens the slash menu popup with items", async () => {
 
     expect(domDocument.querySelector(".slash-menu")).toBeNull();
     expect(isSlashMenuOpen()).toBe(false);
+});
+
+test("clicking after a stale / in existing text does not open the popup", async () => {
+    const editor = makeEditor({ type: "doc", content: [paraText("a / b")] });
+    registerSlashMenu(editor, "home");
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 4)));
+    await sleep(50);
+
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
+    expect(isSlashMenuOpen()).toBe(false);
+
+    editor.destroy();
+});
+
+test("pasting / does not open the popup", async () => {
+    const editor = makeEditor();
+    registerSlashMenu(editor, "home");
+    editor.commands.focus();
+    editor.view.dispatch(editor.state.tr.insertText("/").setMeta("uiEvent", "paste").setMeta("paste", true));
+    await sleep(50);
+
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
+    expect(isSlashMenuOpen()).toBe(false);
+
+    editor.destroy();
+});
+
+test("deleting characters around an existing / does not open the popup", async () => {
+    const editor = makeEditor({ type: "doc", content: [paraText("a / b")] });
+    registerSlashMenu(editor, "home");
+    editor.view.dispatch(editor.state.tr.delete(4, 5));
+    await sleep(50);
+
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
+    expect(isSlashMenuOpen()).toBe(false);
+
+    editor.destroy();
+});
+
+test("redoing a typed / does not open the popup", async () => {
+    const editor = makeEditor();
+    registerSlashMenu(editor, "home");
+    await typeSlash(editor);
+    expect(domDocument.querySelector(".slash-menu")).not.toBeNull();
+
+    editor.commands.undo();
+    await sleep(50);
+    editor.commands.redo();
+    await sleep(50);
+
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
+    expect(isSlashMenuOpen()).toBe(false);
+
+    editor.destroy();
 });
 
 test("typing /query filters the popup, arrows move, enter applies", async () => {

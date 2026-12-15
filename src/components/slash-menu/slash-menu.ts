@@ -1,5 +1,7 @@
 import type { Editor, Range } from "@tiptap/core";
-import type { Plugin } from "@tiptap/pm/state";
+import { isHistoryTransaction } from "@tiptap/pm/history";
+import type { Slice } from "@tiptap/pm/model";
+import type { Plugin, Transaction } from "@tiptap/pm/state";
 import { Suggestion, exitSuggestion, type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { filterSlashItems, slashItems, type SlashItem } from "./slash-menu-items";
 
@@ -143,6 +145,23 @@ function createRenderer(state: MenuState) {
     };
 }
 
+function transactionInsertedSlash(transaction: Transaction): boolean {
+    return transaction.steps.some((step) => {
+        const slice = (step as { slice?: Slice }).slice;
+        return slice !== undefined && slice.content.textBetween(0, slice.content.size).includes("/");
+    });
+}
+
+function typedSlashTransaction(transaction: Transaction): boolean {
+    if (transaction.getMeta("uiEvent") !== undefined) {
+        return false;
+    }
+    if (isHistoryTransaction(transaction)) {
+        return false;
+    }
+    return transactionInsertedSlash(transaction);
+}
+
 function createSlashMenuExtension(editor: Editor, currentSlug: string): Plugin {
     const state: MenuState = {
         popup: null,
@@ -154,6 +173,7 @@ function createSlashMenuExtension(editor: Editor, currentSlug: string): Plugin {
     return Suggestion({
         editor,
         char: "/",
+        shouldShow: ({ transaction }) => state.popup !== null || typedSlashTransaction(transaction),
         items: ({ query }) => filterSlashItems(slashItems(currentSlug), query),
         command: ({ editor: target, range, props }) => pickSlashItem(target, range, props),
         render: () => createRenderer(state),
