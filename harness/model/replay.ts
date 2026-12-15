@@ -66,6 +66,7 @@ const olistFixture = {
 	],
 };
 const splitTrace = join(import.meta.dir, "traces/split-olist.json");
+const mergeTrace = join(import.meta.dir, "traces/merge-olist.json");
 
 async function serve() {
 	const vite = await createServer({
@@ -182,6 +183,8 @@ async function perform(
 			await browser.mouseUp(to.x, to.y);
 			return;
 		}
+		case "mergeDrag":
+			return drag(browser, `${editor} > p`, `${editor} > ol`, true);
 		case "init":
 			return browser.navigate(url);
 		case "missing":
@@ -432,10 +435,10 @@ async function main(paths: string[], video?: string) {
 					.map((file) => join(dir, file))
 			: paths;
 		assert(generated.length, "Quint produced no traces");
-		const files = dir ? [...generated, splitTrace] : generated;
+		const files = dir ? [...generated, splitTrace, mergeTrace] : generated;
 		let selected = files;
 		if (video && !paths.length) {
-			selected = [splitTrace];
+			selected = [splitTrace, mergeTrace];
 		} else if (video) {
 			const lengths: [string, number][] = [];
 			for (const file of files) {

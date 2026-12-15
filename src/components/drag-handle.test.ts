@@ -32,6 +32,7 @@ const { Editor } = await import("@tiptap/core");
 const { default: StarterKit } = await import("@tiptap/starter-kit");
 const {
 	moveBlock,
+	moveBlockMergingLists,
 	moveListItem,
 	moveListItemToNewList,
 	registerDragHandle,
@@ -948,6 +949,238 @@ test("dropping a block inside a list splits the list", () => {
 		mouse(domDocument, "mouseup", 100);
 		expect(types(editor)).toEqual(["bulletList", "paragraph", "bulletList"]);
 		expect(itemTexts(editor)).toEqual(["a", "b"]);
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
+test("moveBlockMergingLists merges the lists a moved block separated", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "top" }] },
+			{
+				type: "bulletList",
+				content: ["a", "b"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "mid" }] },
+			{
+				type: "bulletList",
+				content: ["c", "d"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+		],
+	});
+	expect(moveBlockMergingLists(editor, 2, 0)).toBe(true);
+	expect(types(editor)).toEqual(["paragraph", "paragraph", "bulletList"]);
+	expect(texts(editor)).toEqual(["mid", "top", ""]);
+	expect(itemTexts(editor)).toEqual(["a", "b", "c", "d"]);
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+test("moveBlockMergingLists merges when the block moves below both lists", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: ["a", "b"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "mid" }] },
+			{
+				type: "bulletList",
+				content: ["c", "d"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "tail" }] },
+		],
+	});
+	expect(moveBlockMergingLists(editor, 1, 3)).toBe(true);
+	expect(types(editor)).toEqual(["bulletList", "paragraph", "paragraph"]);
+	expect(texts(editor)).toEqual(["", "mid", "tail"]);
+	expect(itemTexts(editor)).toEqual(["a", "b", "c", "d"]);
+	editor.destroy();
+});
+
+test("moveBlockMergingLists keeps the first list's start number", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "orderedList",
+				attrs: { start: 5 },
+				content: ["a", "b"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "mid" }] },
+			{
+				type: "orderedList",
+				attrs: { start: 1 },
+				content: ["c", "d"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+		],
+	});
+	expect(moveBlockMergingLists(editor, 1, 3)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"orderedList",
+		"paragraph",
+	]);
+	expect(json.content[0].attrs.start).toBe(5);
+	expect(itemTexts(editor)).toEqual(["a", "b", "c", "d"]);
+	editor.destroy();
+});
+
+test("moveBlockMergingLists moves plainly when no lists are separated", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	expect(moveBlockMergingLists(editor, 1, 0)).toBe(true);
+	expect(texts(editor)).toEqual(["b", "a", "c"]);
+	editor.destroy();
+
+	const mixed = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+			},
+			{
+				type: "heading",
+				attrs: { level: 2 },
+				content: [{ type: "text", text: "h" }],
+			},
+			{
+				type: "orderedList",
+				content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+			},
+		],
+	});
+	expect(moveBlockMergingLists(mixed, 1, 0)).toBe(true);
+	expect(types(mixed)).toEqual(["heading", "bulletList", "orderedList"]);
+	mixed.destroy();
+});
+
+test("dragging a block out from between two lists merges them", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "top" }] },
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "a" }] },
+						],
+					},
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "b" }] },
+						],
+					},
+				],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "mid" }] },
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "c" }] },
+						],
+					},
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "d" }] },
+						],
+					},
+				],
+			},
+		],
+	});
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const rects: [number, number][] = [
+			[0, 40],
+			[40, 80],
+			[80, 120],
+			[120, 160],
+			[160, 200],
+			[200, 240],
+		];
+		const lis = Array.from(
+			editor.view.dom.querySelectorAll("li"),
+		) as HTMLElement[];
+		const targets: HTMLElement[] = [
+			editor.view.dom.children.item(0) as HTMLElement,
+			lis[0] as HTMLElement,
+			lis[1] as HTMLElement,
+			editor.view.dom.children.item(2) as HTMLElement,
+			lis[2] as HTMLElement,
+			lis[3] as HTMLElement,
+		];
+		targets.forEach((el, i) => {
+			const rect = rects[i];
+			if (!rect) return;
+			const [top, bottom] = rect;
+			el.getBoundingClientRect = () =>
+				({
+					left: 0,
+					right: 100,
+					top,
+					bottom,
+					width: 100,
+					height: bottom - top,
+				}) as DOMRect;
+		});
+		editor.view.dom.getBoundingClientRect = () =>
+			({
+				left: 0,
+				right: 100,
+				top: 0,
+				bottom: 300,
+				width: 100,
+				height: 300,
+			}) as DOMRect;
+
+		mouse(editor.view.dom, "mousemove", 140);
+		expect(handle?.style.display).toBe("block");
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+
+		mouse(domDocument, "mousemove", 10);
+		expect(indicator?.style.display).toBe("block");
+
+		mouse(domDocument, "mouseup", 10);
+		expect(types(editor)).toEqual(["paragraph", "paragraph", "bulletList"]);
+		expect(texts(editor)).toEqual(["mid", "top", ""]);
+		expect(itemTexts(editor)).toEqual(["a", "b", "c", "d"]);
 	} finally {
 		cleanup?.();
 		editor.destroy();

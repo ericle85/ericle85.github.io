@@ -29,6 +29,67 @@ export function moveBlock(editor: Editor, from: number, to: number): boolean {
 	return true;
 }
 
+export function moveBlockMergingLists(
+	editor: Editor,
+	from: number,
+	to: number,
+): boolean {
+	const { doc } = editor.state;
+	if (from < 0 || from >= doc.childCount) return false;
+	if (to < 0 || to > doc.childCount) return false;
+	if (to === from || to === from + 1) return false;
+	const left = from > 0 ? doc.child(from - 1) : null;
+	const right = from + 1 < doc.childCount ? doc.child(from + 1) : null;
+	const merges =
+		!!left &&
+		!!right &&
+		isListType(left.type.name) &&
+		left.type.name === right.type.name;
+	let pos = 0;
+	for (let i = 0; i < from; i += 1) pos += doc.child(i).nodeSize;
+	const size = doc.child(from).nodeSize;
+	let insertAt = 0;
+	for (let i = 0; i < to; i += 1) insertAt += doc.child(i).nodeSize;
+	if (to > from) insertAt -= size;
+	const node = doc.child(from);
+	const items: PMNode[] = [];
+	let leftPos = 0;
+	let merged = null;
+	if (merges && left && right) {
+		for (let i = 0; i < from - 1; i += 1) leftPos += doc.child(i).nodeSize;
+		left.forEach((item) => {
+			items.push(item);
+		});
+		right.forEach((item) => {
+			items.push(item);
+		});
+		merged = left.type.create(left.attrs, items);
+	}
+	const insertPos = merged && insertAt > leftPos ? insertAt - 2 : insertAt;
+	editor.commands.command(({ tr, dispatch }) => {
+		tr.setMeta("skipTrailingNode", true);
+		if (merged && left && right) {
+			tr.replaceWith(
+				leftPos,
+				leftPos + left.nodeSize + size + right.nodeSize,
+				Fragment.fromArray([merged]),
+			);
+			tr.insert(insertPos, node);
+		} else {
+			tr.delete(pos, pos + size);
+			tr.insert(insertAt, node);
+		}
+		tr.setSelection(
+			TextSelection.near(
+				tr.doc.resolve(Math.min(insertPos + 1, tr.doc.content.size)),
+			),
+		);
+		if (dispatch) dispatch(tr);
+		return true;
+	});
+	return true;
+}
+
 export function moveListItem(
 	editor: Editor,
 	fromPos: number,
@@ -443,7 +504,7 @@ export function registerDragHandle(editor: Editor): () => void {
 		} else if (drop.type === "splitList") {
 			splitListAt(editor, drop.listDocIndex, drop.splitPos, unit.docIndex);
 		} else {
-			moveBlock(editor, unit.docIndex, drop.to);
+			moveBlockMergingLists(editor, unit.docIndex, drop.to);
 		}
 	};
 
