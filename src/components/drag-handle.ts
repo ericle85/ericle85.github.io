@@ -38,7 +38,7 @@ export function registerDragHandle(editor: Editor): () => void {
 	const indicator = document.createElement("div");
 	indicator.className = "drop-indicator";
 	const ghost = document.createElement("div");
-	ghost.className = "drag-ghost";
+	ghost.className = "drag-ghost ProseMirror";
 	document.body.append(handle, indicator, ghost);
 	handle.style.display = "none";
 	indicator.style.display = "none";
@@ -138,8 +138,8 @@ export function registerDragHandle(editor: Editor): () => void {
 		dragSlot = hoverIndex;
 		const el = blocks()[dragFrom];
 		if (el) {
+			ghost.replaceChildren(el.cloneNode(true));
 			el.classList.add("dragging");
-			ghost.textContent = el.innerText;
 		}
 		hideHandle();
 		showIndicator(dragSlot);

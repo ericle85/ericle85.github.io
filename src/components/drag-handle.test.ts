@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
 
 const domWindow = new Window({
@@ -182,6 +183,7 @@ test("drag handle shows on hover and reorders blocks on drop", () => {
 	const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
 	const indicator =
 		domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+	const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
 	expect(handle).not.toBeNull();
 	expect(handle?.style.display).toBe("none");
 
@@ -195,19 +197,66 @@ test("drag handle shows on hover and reorders blocks on drop", () => {
 	expect(handle?.style.display).toBe("none");
 	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(true);
 	expect(indicator?.style.display).toBe("block");
+	expect(ghost?.style.display).toBe("block");
+	expect(ghost?.textContent).toBe("a");
 
 	mouse(domDocument, "mousemove", 5);
 	expect(indicator?.style.display).toBe("block");
+	expect(ghost?.style.left).not.toBe("");
 
 	mouse(domDocument, "mouseup", 5);
-	expect(texts(editor)).toEqual(["b", "a", "c"]);
+	expect(texts(editor)).toEqual(["b", "c", "a"]);
 	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
 	expect(indicator?.style.display).toBe("none");
+	expect(ghost?.style.display).toBe("none");
 
 	cleanup();
 	expect(domDocument.querySelector(".drag-handle")).toBeNull();
 	expect(domDocument.querySelector(".drop-indicator")).toBeNull();
+	expect(domDocument.querySelector(".drag-ghost")).toBeNull();
 	editor.destroy();
+});
+
+test("drag ghost renders the block with no margins so it sits exactly at the cursor", () => {
+	const style = domDocument.createElement("style");
+	style.textContent = readFileSync(
+		new URL("../styles.css", import.meta.url),
+		"utf8",
+	);
+	style.textContent += "\n.ProseMirror { position: relative; }";
+	domDocument.head.appendChild(style);
+
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "heading",
+				attrs: { level: 1 },
+				content: [{ type: "text", text: "Title" }],
+			},
+		],
+	});
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
+		mouse(editor.view.dom, "mousemove", 0);
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+		const child = ghost?.firstElementChild;
+		expect(child?.tagName).toBe("H1");
+		const computed = domWindow.getComputedStyle(child as Element);
+		expect(computed.marginTop).toBe("0px");
+		expect(computed.marginBottom).toBe("0px");
+		expect(domWindow.getComputedStyle(ghost as Element).position).toBe(
+			"fixed",
+		);
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
 });
 
 test("drag handle hides when the pointer leaves the editor band", () => {

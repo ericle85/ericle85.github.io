@@ -186,18 +186,17 @@ a[data-subpage]:hover {
 	position: fixed;
 	transform: translateY(-50%);
 	pointer-events: none;
-	max-width: 420px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	background: #fff;
-	border: 1px solid #e3e2e0;
-	border-radius: 6px;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-	padding: 4px 10px;
-	font-size: 14px;
-	color: #9b9a97;
+	opacity: 0.25;
 	z-index: 60;
+}
+
+.drag-ghost.ProseMirror {
+	min-height: 0;
+	position: fixed;
+}
+
+.drag-ghost.ProseMirror > * {
+	margin: 0;
 }
 
 .slash-menu {
