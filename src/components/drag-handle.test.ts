@@ -259,6 +259,50 @@ test("drag ghost renders the block with no margins so it sits exactly at the cur
 	}
 });
 
+test("drag ghost lifts the block pixel-identically and keeps the grab offset", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
+		const block = blockEl(editor, 0)!;
+		block.getBoundingClientRect = () =>
+			({
+				left: 100,
+				top: 50,
+				right: 800,
+				bottom: 90,
+				width: 700,
+				height: 40,
+			}) as DOMRect;
+		mouse(editor.view.dom, "mousemove", 0);
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", {
+				bubbles: true,
+				cancelable: true,
+				clientX: 130,
+				clientY: 70,
+			}),
+		);
+		expect(ghost?.style.left).toBe("100px");
+		expect(ghost?.style.top).toBe("50px");
+		domDocument.dispatchEvent(
+			new MouseEvent("mousemove", {
+				bubbles: true,
+				cancelable: true,
+				clientX: 230,
+				clientY: 170,
+			}),
+		);
+		expect(ghost?.style.left).toBe("200px");
+		expect(ghost?.style.top).toBe("150px");
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
 test("drag handle hides when the pointer leaves the editor band", () => {
 	const editor = makeEditor(textDoc("a", "b"));
 	const cleanup = registerDragHandle(editor);

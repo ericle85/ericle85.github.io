@@ -47,6 +47,8 @@ export function registerDragHandle(editor: Editor): () => void {
 	let dragFrom = -1;
 	let dragSlot = -1;
 	let hoverIndex = -1;
+	let grabDX = 0;
+	let grabDY = 0;
 
 	const blocks = () => Array.from(view.dom.children) as HTMLElement[];
 
@@ -138,6 +140,10 @@ export function registerDragHandle(editor: Editor): () => void {
 		dragSlot = hoverIndex;
 		const el = blocks()[dragFrom];
 		if (el) {
+			const rect = el.getBoundingClientRect();
+			grabDX = event.clientX - rect.left;
+			grabDY = event.clientY - rect.top;
+			ghost.style.width = `${rect.width}px`;
 			ghost.replaceChildren(el.cloneNode(true));
 			el.classList.add("dragging");
 		}
@@ -148,8 +154,8 @@ export function registerDragHandle(editor: Editor): () => void {
 	};
 
 	const moveGhost = (x: number, y: number) => {
-		ghost.style.left = `${x + 12}px`;
-		ghost.style.top = `${y}px`;
+		ghost.style.left = `${x - grabDX}px`;
+		ghost.style.top = `${y - grabDY}px`;
 	};
 
 	const onDocMouseMove = (event: MouseEvent) => {

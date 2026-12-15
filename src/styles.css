@@ -184,7 +184,6 @@ a[data-subpage]:hover {
 
 .drag-ghost {
 	position: fixed;
-	transform: translateY(-50%);
 	pointer-events: none;
 	opacity: 0.25;
 	z-index: 60;
