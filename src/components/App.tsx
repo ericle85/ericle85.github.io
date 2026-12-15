@@ -23,6 +23,7 @@ import {
 import { GhostText } from "./blocks/ghost-text";
 import { registerDragHandle } from "./drag-handle";
 import { indentText, outdentText } from "./indent";
+import { registerSelectionRect } from "./selection-rect";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 
 type PageState = { slug: string; doc: JSONContent };
@@ -53,7 +54,12 @@ function PageEditor({
 
 	useEffect(() => {
 		if (!editable || !editor) return;
-		return registerDragHandle(editor);
+		const stopDrag = registerDragHandle(editor);
+		const stopRect = registerSelectionRect(editor);
+		return () => {
+			stopDrag();
+			stopRect();
+		};
 	}, [editor, editable]);
 
 	useEffect(() => {

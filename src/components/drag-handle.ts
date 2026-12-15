@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { Fragment, type NodeType, type Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 
-function posOfIndex(doc: PMNode, index: number): number {
+export function posOfIndex(doc: PMNode, index: number): number {
 	let pos = 0;
 	for (let i = 0; i < index; i += 1) pos += doc.child(i).nodeSize;
 	return pos;

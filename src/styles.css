@@ -182,6 +182,17 @@ a[data-subpage]:hover {
 	opacity: 0.4;
 }
 
+.selection-rect {
+	position: fixed;
+	background: rgba(35, 131, 226, 0.12);
+	pointer-events: none;
+	z-index: 55;
+}
+
+.ProseMirror .selected-block {
+	background: rgba(35, 131, 226, 0.16);
+}
+
 .drag-ghost {
 	position: fixed;
 	pointer-events: none;
