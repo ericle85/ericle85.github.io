@@ -318,7 +318,12 @@ async function check(browser: Browser, state: State) {
 	}
 }
 
-async function replay(browser: Browser, url: string, path: string) {
+async function replay(
+	browser: Browser,
+	url: string,
+	path: string,
+	pauseMs = 0,
+) {
 	const { states } = (await Bun.file(path).json()) as Trace;
 	assert(
 		states.length > 1 && states[0]?.s.op === "init",
@@ -327,6 +332,7 @@ async function replay(browser: Browser, url: string, path: string) {
 	for (const [index, { s }] of states.entries()) {
 		try {
 			await perform(browser, url, s, states[index - 1]?.s);
+			if (pauseMs) await Bun.sleep(pauseMs);
 			await check(browser, s);
 		} catch (error) {
 			throw new Error(
@@ -384,6 +390,22 @@ async function main(paths: string[], video?: string) {
 					.map((file) => join(dir, file))
 			: paths;
 		assert(files.length, "Quint produced no traces");
+		let selected = files;
+		if (video && !paths.length) {
+			const lengths: [string, number][] = [];
+			for (const file of files) {
+				const { states } = (await Bun.file(file).json()) as Trace;
+				lengths.push([file, states.length]);
+			}
+			lengths.sort((a, b) => b[1] - a[1]);
+			const [longest] = lengths;
+			if (longest) {
+				selected = [longest[0]];
+				console.log(
+					`recording longest trace: ${longest[0]} (${longest[1]} steps)`,
+				);
+			}
+		}
 		const { vite, url } = await serve();
 		try {
 			const browser = await launchBrowser();
@@ -402,7 +424,9 @@ async function main(paths: string[], video?: string) {
 					});
 				}
 				try {
-					for (const path of files) await replay(browser, url, path);
+					for (const path of selected) {
+						await replay(browser, url, path, video ? 400 : 0);
+					}
 				} finally {
 					if (video) {
 						await browser.stopScreencast();
@@ -418,7 +442,9 @@ async function main(paths: string[], video?: string) {
 			await vite.close();
 		}
 		passed = true;
-		console.log(`Replayed ${files.length} Quint traces in Chromium`);
+		console.log(
+			`Replayed ${selected.length} of ${files.length} Quint traces in Chromium`,
+		);
 	} finally {
 		if (dir && passed) await rm(dir, { recursive: true, force: true });
 		if (dir && !passed) console.error(`Traces retained at ${dir}`);
