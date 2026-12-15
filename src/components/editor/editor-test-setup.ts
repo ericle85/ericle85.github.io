@@ -30,6 +30,7 @@ const domGlobals: Record<string, unknown> = {
     KeyboardEvent: domWindow.KeyboardEvent,
     MouseEvent: domWindow.MouseEvent,
     getComputedStyle: domWindow.getComputedStyle.bind(domWindow),
+    getSelection: () => domWindow.getSelection(),
 };
 
 function installDomGlobals(): void {

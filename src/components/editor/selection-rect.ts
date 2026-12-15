@@ -1,10 +1,19 @@
 import type { Editor } from "@tiptap/core";
+import {
+    blockEls,
+    clearSelection,
+    deleteSelected,
+    markSelected,
+    moveSelected,
+    selectedIndices,
+} from "./block-selection";
 
 interface DragState {
     startX: number;
     startY: number;
     dragging: boolean;
     moved: boolean;
+    blockDrag: boolean;
 }
 
 interface DragBox {
@@ -17,28 +26,21 @@ interface DragBox {
 interface RectContext {
     editor: Editor;
     rect: HTMLElement;
+    indicator: HTMLElement;
     state: DragState;
     onMove: (event: Event) => void;
     onUp: (event: Event) => void;
     onDown: (event: Event) => void;
+    onBlockDrag: (event: Event) => void;
+    onKey: (event: Event) => void;
 }
 
-function createRect(): HTMLElement {
-    const rect = document.createElement("div");
-    rect.className = "selection-rect";
-    rect.style.display = "none";
-    document.body.append(rect);
-    return rect;
-}
-
-function blockEls(editor: Editor): HTMLElement[] {
-    return [...editor.view.dom.children] as HTMLElement[];
-}
-
-function clearHighlight(editor: Editor): void {
-    for (const el of blockEls(editor)) {
-        el.classList.remove("selected-block");
-    }
+function createOverlay(className: string): HTMLElement {
+    const el = document.createElement("div");
+    el.className = className;
+    el.style.display = "none";
+    document.body.append(el);
+    return el;
 }
 
 function dragBox(startX: number, startY: number, event: MouseEvent): DragBox {
@@ -53,24 +55,16 @@ function boxIntersects(r: DOMRect, box: DragBox): boolean {
     return r.right > left && r.left < right && r.bottom > top && r.top < bottom;
 }
 
-function hitIndex(el: HTMLElement, i: number, box: DragBox): number[] {
-    if (boxIntersects(el.getBoundingClientRect(), box)) {
-        return [i];
-    }
-    return [];
-}
-
 function intersecting(editor: Editor, box: DragBox): number[] {
-    clearHighlight(editor);
-    const els = blockEls(editor);
-    const indices = els.flatMap((el, i) => hitIndex(el, i, box));
-    for (const i of indices) {
-        els[i]?.classList.add("selected-block");
-    }
-    return indices;
+    return blockEls(editor).flatMap((el, i) => {
+        if (boxIntersects(el.getBoundingClientRect(), box)) {
+            return [i];
+        }
+        return [];
+    });
 }
 
-function highlight(editor: Editor, rect: HTMLElement, box: DragBox): number[] {
+function highlight(editor: Editor, rect: HTMLElement, box: DragBox): void {
     const left = Math.min(box.x0, box.x1);
     const top = Math.min(box.y0, box.y1);
     rect.style.left = `${left}px`;
@@ -78,15 +72,7 @@ function highlight(editor: Editor, rect: HTMLElement, box: DragBox): number[] {
     rect.style.width = `${Math.abs(box.x1 - box.x0)}px`;
     rect.style.height = `${Math.abs(box.y1 - box.y0)}px`;
     rect.style.display = "block";
-    return intersecting(editor, box);
-}
-
-function markSelected(editor: Editor, indices: number[]): void {
-    clearHighlight(editor);
-    const els = blockEls(editor);
-    for (const i of indices) {
-        els[i]?.classList.add("selected-block");
-    }
+    markSelected(editor, intersecting(editor, box));
 }
 
 function swallowClick(event: Event): void {
@@ -99,21 +85,91 @@ function cancelProseMirrorMouse(ctx: RectContext): void {
     view.input.mouseDown?.done();
 }
 
+function boundaries(els: HTMLElement[]): number[] {
+    return els.slice(1).flatMap((el, i) => {
+        const prev = els[i]!.getBoundingClientRect();
+        return [(prev.bottom + el.getBoundingClientRect().top) / 2];
+    });
+}
+
+function slotForY(els: HTMLElement[], y: number): number {
+    const idx = boundaries(els).findIndex((mid) => y <= mid);
+    if (idx === -1) {
+        return els.length;
+    }
+    return idx;
+}
+
+function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void {
+    const unit = els[Math.min(slot, els.length - 1)] ?? null;
+    if (!unit) {
+        ctx.indicator.style.display = "none";
+        return;
+    }
+    const rect = unit.getBoundingClientRect();
+    const mids = boundaries(els);
+    let { top } = rect;
+    if (slot >= els.length) {
+        top = rect.bottom;
+    } else if (slot > 0) {
+        top = mids[slot - 1] ?? rect.top;
+    }
+    ctx.indicator.style.left = `${rect.left}px`;
+    ctx.indicator.style.width = `${rect.width}px`;
+    ctx.indicator.style.top = `${top}px`;
+    ctx.indicator.style.display = "block";
+}
+
+function startBlockDrag(ctx: RectContext): void {
+    const els = blockEls(ctx.editor);
+    for (const i of selectedIndices(ctx.editor)) {
+        els[i]?.classList.add("dragging");
+    }
+}
+
+function finishBlockDrag(ctx: RectContext, y: number): void {
+    const els = blockEls(ctx.editor);
+    for (const el of els) {
+        el.classList.remove("dragging");
+    }
+    ctx.indicator.style.display = "none";
+    const moved = moveSelected(ctx.editor, selectedIndices(ctx.editor), slotForY(els, y));
+    markSelected(ctx.editor, moved);
+    document.addEventListener("click", swallowClick, { capture: true, once: true });
+}
+
+function beginDragIfNeeded(ctx: RectContext, dx: number): boolean {
+    const { state } = ctx;
+    if (state.moved) {
+        return true;
+    }
+    if (dx < 1) {
+        return false;
+    }
+    state.moved = true;
+    cancelProseMirrorMouse(ctx);
+    if (state.blockDrag) {
+        startBlockDrag(ctx);
+    }
+    return true;
+}
+
 function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     const { state } = ctx;
     if (!state.dragging) {
         return;
     }
     const dx = Math.abs(event.clientX - state.startX) + Math.abs(event.clientY - state.startY);
-    if (!state.moved && dx < 1) {
+    if (!beginDragIfNeeded(ctx, dx)) {
         return;
-    }
-    if (!state.moved) {
-        state.moved = true;
-        cancelProseMirrorMouse(ctx);
     }
     event.preventDefault();
     globalThis.getSelection()?.removeAllRanges();
+    if (state.blockDrag) {
+        const els = blockEls(ctx.editor);
+        showIndicator(ctx, els, slotForY(els, event.clientY));
+        return;
+    }
     highlight(ctx.editor, ctx.rect, dragBox(state.startX, state.startY, event));
 }
 
@@ -126,11 +182,20 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
         return;
     }
     state.dragging = false;
+    const { blockDrag } = state;
+    state.blockDrag = false;
+    if (!state.moved && !blockDrag) {
+        clearSelection(ctx.editor);
+        return;
+    }
     if (!state.moved) {
-        clearHighlight(ctx.editor);
         return;
     }
     event.preventDefault();
+    if (blockDrag) {
+        finishBlockDrag(ctx, event.clientY);
+        return;
+    }
     if (!ctx.editor.state.selection.empty) {
         ctx.editor.commands.setTextSelection(ctx.editor.state.selection.from);
     }
@@ -142,6 +207,32 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     markSelected(ctx.editor, indices);
 }
 
+function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: boolean): void {
+    const { state } = ctx;
+    Object.assign(state, { startX: event.clientX, startY: event.clientY, dragging: true, moved: false, blockDrag });
+    document.addEventListener("mousemove", ctx.onMove);
+    document.addEventListener("mouseup", ctx.onUp);
+}
+
+function onBlockDragDown(ctx: RectContext, event: MouseEvent): void {
+    if (event.button !== 0) {
+        return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target?.closest(".drag-handle, .slash-menu")) {
+        return;
+    }
+    if (!target?.closest(".selected-block")) {
+        return;
+    }
+    if (selectedIndices(ctx.editor).length === 0) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    beginRectDrag(ctx, event, true);
+}
+
 function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     if (event.button !== 0) {
         return;
@@ -150,37 +241,53 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     if (target?.closest(".drag-handle, .slash-menu")) {
         return;
     }
+    if (ctx.state.dragging) {
+        return;
+    }
     if (!target?.closest(".ProseMirror > *")) {
         ctx.editor.view.dom.blur();
         globalThis.getSelection()?.removeAllRanges();
     }
-    const { state } = ctx;
-    state.startX = event.clientX;
-    state.startY = event.clientY;
-    state.dragging = true;
-    state.moved = false;
-    document.addEventListener("mousemove", ctx.onMove);
-    document.addEventListener("mouseup", ctx.onUp);
+    beginRectDrag(ctx, event, false);
+}
+
+function onKeyDown(ctx: RectContext, event: KeyboardEvent): void {
+    if ((event.key !== "Backspace" && event.key !== "Delete") || !deleteSelected(ctx.editor)) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
 }
 
 function registerSelectionRect(editor: Editor): () => void {
-    const rect = createRect();
-    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false };
+    const rect = createOverlay("selection-rect");
+    const indicator = createOverlay("drop-indicator");
+    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: false };
     const ctx: RectContext = {
         editor,
         rect,
+        indicator,
         state,
         onMove: (event) => onMouseMove(ctx, event as MouseEvent),
         onUp: (event) => onMouseUp(ctx, event as MouseEvent),
         onDown: (event) => onMouseDown(ctx, event as MouseEvent),
+        onBlockDrag: (event) => onBlockDragDown(ctx, event as MouseEvent),
+        onKey: (event) => onKeyDown(ctx, event as KeyboardEvent),
     };
+    document.addEventListener("mousedown", ctx.onBlockDrag, true);
     document.addEventListener("mousedown", ctx.onDown);
+    document.addEventListener("keydown", ctx.onKey, true);
     return () => {
+        document.removeEventListener("mousedown", ctx.onBlockDrag, true);
         document.removeEventListener("mousedown", ctx.onDown);
         document.removeEventListener("mousemove", ctx.onMove);
         document.removeEventListener("mouseup", ctx.onUp);
+        document.removeEventListener("keydown", ctx.onKey, true);
         rect.remove();
-        if (!editor.isDestroyed) { clearHighlight(editor); }
+        indicator.remove();
+        if (!editor.isDestroyed) {
+            clearSelection(editor);
+        }
     };
 }
 

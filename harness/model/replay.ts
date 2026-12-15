@@ -25,7 +25,12 @@ const observe = `(() => {
         menuOpen: Boolean(document.querySelector(".slash-menu")),
         active: Array.from(document.querySelectorAll(".slash-item")).findIndex(el => el.classList.contains("active")),
         linkTitle: editor?.querySelector('[data-subpage]')?.textContent ?? null,
-        titleEnterGhost: editor?.firstElementChild?.getAttribute("data-ghost") ?? null
+        titleEnterGhost: editor?.firstElementChild?.getAttribute("data-ghost") ?? null,
+        selected: editor
+            ? Array.from(editor.children)
+                  .filter((el) => el.classList.contains("selected-block"))
+                  .map((el) => el.textContent)
+            : null
     };
 })()`;
 
@@ -87,6 +92,9 @@ function buildExpected(state: State): Record<string, unknown> {
     };
     if (state.op === "titleEnter") {
         expected.titleEnterGhost = "Press / to insert blocks";
+    }
+    if (state.selected) {
+        expected.selected = state.selected;
     }
     return expected;
 }

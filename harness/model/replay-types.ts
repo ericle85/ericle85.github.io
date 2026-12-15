@@ -15,6 +15,7 @@ interface State {
     active: { "#bigint": string };
     op: string;
     arg: string;
+    selected?: string[];
 }
 
 interface Trace {

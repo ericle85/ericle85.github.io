@@ -1,0 +1,84 @@
+{
+    "states": [
+        {
+            "s": {
+                "op": "init",
+                "arg": "",
+                "route": "home",
+                "editing": false,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": { "title": "Untitled", "blocks": ["P:"] }
+            }
+        },
+        {
+            "s": {
+                "op": "toggle",
+                "arg": "",
+                "route": "home",
+                "editing": true,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": { "title": "Untitled", "blocks": ["P:"] }
+            }
+        },
+        {
+            "s": {
+                "op": "rectSelect",
+                "arg": "",
+                "route": "home",
+                "editing": true,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "selected": ["Alpha", "Beta", "Three"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": { "title": "Untitled", "blocks": ["P:"] }
+            }
+        },
+        {
+            "s": {
+                "op": "deleteSelected",
+                "arg": "",
+                "route": "home",
+                "editing": true,
+                "query": "",
+                "active": -1,
+                "menu": [],
+                "hasChild": false,
+                "linkLabel": "Untitled",
+                "next": "",
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": { "title": "Untitled", "blocks": ["P:"] }
+            }
+        }
+    ]
+}

@@ -7,6 +7,7 @@ import { Header } from "../components/blocks/header";
 import { ListItem } from "../components/blocks/list";
 import { Subpage } from "../components/blocks/subpage";
 import { Text } from "../components/blocks/text";
+import { BlockSelection } from "../components/editor/block-selection";
 
 const listNames = new Set(["bulletList", "orderedList"]);
 
@@ -181,6 +182,7 @@ const baseExtensions = [
     Divider,
     Subpage,
     mergeAdjacentLists,
+    BlockSelection,
 ];
 
 export { mergeAdjacentLists, baseExtensions };
