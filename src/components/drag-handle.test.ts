@@ -30,7 +30,8 @@ for (const [key, value] of Object.entries({
 
 const { Editor } = await import("@tiptap/core");
 const { default: StarterKit } = await import("@tiptap/starter-kit");
-const { moveBlock, registerDragHandle } = await import("./drag-handle");
+const { moveBlock, moveListItem, moveListItemToNewList, registerDragHandle } =
+	await import("./drag-handle");
 const { Text } = await import("./blocks/text");
 const { Header } = await import("./blocks/header");
 const { ListItem } = await import("./blocks/list");
@@ -160,6 +161,45 @@ test("moveBlock does not append a trailing paragraph when the move ends on a non
 	editor.destroy();
 });
 
+function bulletListDoc(...lists: string[][]) {
+	return {
+		type: "doc",
+		content: lists.map((items) => ({
+			type: "bulletList",
+			content: items.map((text) => ({
+				type: "listItem",
+				content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+			})),
+		})),
+	};
+}
+
+function itemPos(editor: InstanceType<typeof Editor>, index: number): number {
+	const all: number[] = [];
+	editor.state.doc.forEach((node, pos) => {
+		if (node.type.name !== "bulletList" && node.type.name !== "orderedList")
+			return;
+		node.forEach((_item, offset) => {
+			all.push(pos + 1 + offset);
+		});
+	});
+	return all[index] as number;
+}
+
+function itemTexts(editor: InstanceType<typeof Editor>): string[] {
+	const out: string[] = [];
+	editor.state.doc.forEach((list) => {
+		list.forEach((item) => {
+			let text = "";
+			item.descendants((node) => {
+				if (node.isText) text += node.text;
+			});
+			out.push(text);
+		});
+	});
+	return out;
+}
+
 function blockEl(
 	editor: InstanceType<typeof Editor>,
 	index: number,
@@ -255,9 +295,7 @@ test("drag ghost renders the block with no margins so it sits exactly at the cur
 		const computed = domWindow.getComputedStyle(child as Element);
 		expect(computed.marginTop).toBe("0px");
 		expect(computed.marginBottom).toBe("0px");
-		expect(domWindow.getComputedStyle(ghost as Element).position).toBe(
-			"fixed",
-		);
+		expect(domWindow.getComputedStyle(ghost as Element).position).toBe("fixed");
 	} finally {
 		cleanup?.();
 		editor.destroy();
@@ -271,7 +309,8 @@ test("drag ghost lifts the block pixel-identically and keeps the grab offset", (
 		cleanup = registerDragHandle(editor);
 		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
 		const ghost = domDocument.querySelector<HTMLDivElement>(".drag-ghost");
-		const block = blockEl(editor, 0)!;
+		const block = blockEl(editor, 0);
+		if (!block) throw new Error("expected the first block");
 		block.getBoundingClientRect = () =>
 			({
 				left: 100,
@@ -322,7 +361,9 @@ test("drop indicator only shows when the drop would move the block", () => {
 			{ top: 80, bottom: 120 },
 		];
 		Array.from(editor.view.dom.children).forEach((el, i) => {
-			const { top, bottom } = rects[i]!;
+			const rect = rects[i];
+			if (!rect) return;
+			const { top, bottom } = rect;
 			(el as HTMLElement).getBoundingClientRect = () =>
 				({
 					left: 0,
@@ -341,7 +382,11 @@ test("drop indicator only shows when the drop would move the block", () => {
 
 		const move = (y: number) =>
 			domDocument.dispatchEvent(
-				new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientY: y }),
+				new MouseEvent("mousemove", {
+					bubbles: true,
+					cancelable: true,
+					clientY: y,
+				}),
 			);
 		move(20);
 		expect(indicator?.style.display).toBe("none");
@@ -349,6 +394,449 @@ test("drop indicator only shows when the drop would move the block", () => {
 		expect(indicator?.style.display).toBe("none");
 		move(100);
 		expect(indicator?.style.display).toBe("block");
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
+test("moveListItem reorders items within a list", () => {
+	const editor = makeEditor(bulletListDoc(["a", "b", "c"]));
+	expect(
+		moveListItem(editor, itemPos(editor, 0), itemPos(editor, 2), true),
+	).toBe(true);
+	expect(itemTexts(editor)).toEqual(["b", "c", "a"]);
+	expect(
+		moveListItem(editor, itemPos(editor, 0), itemPos(editor, 2), true),
+	).toBe(true);
+	expect(itemTexts(editor)).toEqual(["c", "a", "b"]);
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+test("moveListItem moves an item into another list of the same type", () => {
+	const editor = makeEditor(bulletListDoc(["a", "b"], ["x", "y"]));
+	expect(
+		moveListItem(editor, itemPos(editor, 0), itemPos(editor, 3), true),
+	).toBe(true);
+	const texts = itemTexts(editor);
+	expect(texts).toEqual(["b", "x", "y", "a"]);
+	const listCount = JSON.parse(JSON.stringify(editor.getJSON())).content.filter(
+		(node: { type: string }) => node.type === "bulletList",
+	).length;
+	expect(listCount).toBe(2);
+	editor.destroy();
+});
+
+test("moveListItem removes a list left empty by the move", () => {
+	const editor = makeEditor(bulletListDoc(["a"], ["x", "y"]));
+	expect(
+		moveListItem(editor, itemPos(editor, 0), itemPos(editor, 2), true),
+	).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content).toHaveLength(1);
+	expect(json.content[0].type).toBe("bulletList");
+	expect(itemTexts(editor)).toEqual(["x", "y", "a"]);
+	editor.destroy();
+});
+
+test("moving a list item carries its nested list with it", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{
+								type: "paragraph",
+								content: [{ type: "text", text: "parent" }],
+							},
+							{
+								type: "bulletList",
+								content: [
+									{
+										type: "listItem",
+										content: [
+											{
+												type: "paragraph",
+												content: [{ type: "text", text: "child" }],
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+					{
+						type: "listItem",
+						content: [
+							{
+								type: "paragraph",
+								content: [{ type: "text", text: "sibling" }],
+							},
+						],
+					},
+				],
+			},
+		],
+	});
+	expect(
+		moveListItem(editor, itemPos(editor, 1), itemPos(editor, 0), false),
+	).toBe(true);
+	const list = JSON.parse(JSON.stringify(editor.getJSON())).content[0];
+	const first = list.content[0].content[0].content[0].text;
+	expect(first).toBe("sibling");
+	expect(list.content[1].content[1].type).toBe("bulletList");
+	expect(list.content[1].content[1].content[0].content[0].content[0].text).toBe(
+		"child",
+	);
+	editor.destroy();
+});
+
+test("moveListItemToNewList extracts an item into a new list of the same type", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "para" }] },
+			{
+				type: "bulletList",
+				content: ["a", "b", "c"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "tail" }] },
+		],
+	});
+	expect(moveListItemToNewList(editor, itemPos(editor, 1), 2)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"paragraph",
+		"bulletList",
+		"bulletList",
+		"paragraph",
+	]);
+	expect(
+		json.content[1].content.map(
+			(item: { content: { content: { text?: string }[] }[] }) =>
+				item.content[0]?.content[0]?.text ?? "",
+		),
+	).toEqual(["a", "c"]);
+	expect(json.content[2].content[0].content[0].content[0].text).toBe("b");
+	editor.destroy();
+});
+
+test("moveListItemToNewList removes the source list when the move empties it", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "para" }] },
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "only" }] },
+						],
+					},
+				],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "tail" }] },
+		],
+	});
+	expect(moveListItemToNewList(editor, itemPos(editor, 0), 3)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"paragraph",
+		"paragraph",
+		"bulletList",
+	]);
+	expect(json.content[2].content[0].content[0].content[0].text).toBe("only");
+	editor.destroy();
+});
+
+test("moveListItemToNewList carries nested blocks with the extracted item", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "para" }] },
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{
+								type: "paragraph",
+								content: [{ type: "text", text: "parent" }],
+							},
+							{
+								type: "bulletList",
+								content: [
+									{
+										type: "listItem",
+										content: [
+											{
+												type: "paragraph",
+												content: [{ type: "text", text: "child" }],
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+					{
+						type: "listItem",
+						content: [
+							{
+								type: "paragraph",
+								content: [{ type: "text", text: "sibling" }],
+							},
+						],
+					},
+				],
+			},
+		],
+	});
+	expect(moveListItemToNewList(editor, itemPos(editor, 0), 2)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"paragraph",
+		"bulletList",
+		"bulletList",
+	]);
+	expect(
+		json.content[1].content.map(
+			(item: { content: { content: { text?: string }[] }[] }) =>
+				item.content[0]?.content[0]?.text ?? "",
+		),
+	).toEqual(["sibling"]);
+	const extracted = json.content[2].content[0];
+	expect(extracted.content[0].content[0].text).toBe("parent");
+	expect(extracted.content[1].type).toBe("bulletList");
+	expect(extracted.content[1].content[0].content[0].content[0].text).toBe(
+		"child",
+	);
+	editor.destroy();
+});
+
+test("moveListItemToNewList keeps the ordered-list type", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "para" }] },
+			{
+				type: "orderedList",
+				attrs: { start: 1 },
+				content: ["one", "two", "three"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+		],
+	});
+	expect(moveListItemToNewList(editor, itemPos(editor, 1), 2)).toBe(true);
+	const json = JSON.parse(JSON.stringify(editor.getJSON()));
+	expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+		"paragraph",
+		"orderedList",
+		"orderedList",
+	]);
+	expect(
+		json.content[1].content.map(
+			(item: { content: { content: { text?: string }[] }[] }) =>
+				item.content[0]?.content[0]?.text ?? "",
+		),
+	).toEqual(["one", "three"]);
+	expect(json.content[2].content[0].content[0].content[0].text).toBe("two");
+	editor.destroy();
+});
+
+test("dragging a bullet away from its list starts a new list", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "bulletList",
+				content: ["a", "b"].map((text) => ({
+					type: "listItem",
+					content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+				})),
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "tail" }] },
+		],
+	});
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const items = Array.from(editor.view.dom.querySelectorAll("li"));
+		const para = editor.view.dom.children.item(1) as HTMLElement | null;
+		const setRect = (
+			el: Element | null | undefined,
+			top: number,
+			bottom: number,
+		) => {
+			if (!el) return;
+			el.getBoundingClientRect = () =>
+				({
+					left: 0,
+					right: 100,
+					top,
+					bottom,
+					width: 100,
+					height: bottom - top,
+				}) as DOMRect;
+		};
+		setRect(items[0], 0, 30);
+		setRect(items[1], 30, 60);
+		setRect(para, 60, 90);
+
+		mouse(editor.view.dom, "mousemove", 0);
+		expect(handle?.style.display).toBe("block");
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+		expect(items[0]?.classList.contains("dragging")).toBe(true);
+
+		mouse(domDocument, "mousemove", 100);
+		expect(indicator?.style.display).toBe("block");
+
+		mouse(domDocument, "mouseup", 100);
+		const json = JSON.parse(JSON.stringify(editor.getJSON()));
+		expect(json.content.map((node: { type: string }) => node.type)).toEqual([
+			"bulletList",
+			"paragraph",
+			"bulletList",
+		]);
+		expect(
+			json.content[0].content.map(
+				(item: { content: { content: { text?: string }[] }[] }) =>
+					item.content[0]?.content[0]?.text ?? "",
+			),
+		).toEqual(["b"]);
+		expect(json.content[2].content[0].content[0].content[0].text).toBe("a");
+		expect(items[0]?.classList.contains("dragging")).toBe(false);
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
+test("drag handle treats each bullet as its own block and reorders on drop", () => {
+	const editor = makeEditor(bulletListDoc(["a", "b", "c"]));
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const items = Array.from(editor.view.dom.querySelectorAll("li"));
+
+		mouse(editor.view.dom, "mousemove", 0);
+		expect(handle?.style.display).toBe("block");
+
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+		expect(items[0]?.classList.contains("dragging")).toBe(true);
+		expect(indicator?.style.display).toBe("none");
+
+		mouse(domDocument, "mousemove", 100);
+		expect(indicator?.style.display).toBe("block");
+
+		mouse(domDocument, "mouseup", 100);
+		expect(itemTexts(editor)).toEqual(["b", "c", "a"]);
+		expect(items[0]?.classList.contains("dragging")).toBe(false);
+	} finally {
+		cleanup?.();
+		editor.destroy();
+	}
+});
+
+test("drop indicator hides when a block is dropped inside a list", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "para" }] },
+			{
+				type: "bulletList",
+				content: [
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "a" }] },
+						],
+					},
+					{
+						type: "listItem",
+						content: [
+							{ type: "paragraph", content: [{ type: "text", text: "b" }] },
+						],
+					},
+				],
+			},
+		],
+	});
+	let cleanup: (() => void) | undefined;
+	try {
+		cleanup = registerDragHandle(editor);
+		const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+		const indicator =
+			domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+		const rects: [number, number][] = [
+			[0, 40],
+			[40, 80],
+			[80, 120],
+		];
+		const targets: HTMLElement[] = [
+			editor.view.dom.children.item(0) as HTMLElement,
+			...Array.from(editor.view.dom.querySelectorAll("li")),
+		];
+		targets.forEach((el, i) => {
+			const rect = rects[i];
+			if (!rect) return;
+			const [top, bottom] = rect;
+			el.getBoundingClientRect = () =>
+				({
+					left: 0,
+					right: 100,
+					top,
+					bottom,
+					width: 100,
+					height: bottom - top,
+				}) as DOMRect;
+		});
+
+		mouse(editor.view.dom, "mousemove", 0);
+		expect(handle?.style.display).toBe("block");
+		handle?.dispatchEvent(
+			new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+		);
+
+		const move = (y: number) =>
+			domDocument.dispatchEvent(
+				new MouseEvent("mousemove", {
+					bubbles: true,
+					cancelable: true,
+					clientY: y,
+				}),
+			);
+		move(100);
+		expect(indicator?.style.display).toBe("none");
+
+		move(130);
+		expect(indicator?.style.display).toBe("block");
+
+		mouse(domDocument, "mouseup", 130);
+		expect(types(editor)).toEqual(["bulletList", "paragraph"]);
 	} finally {
 		cleanup?.();
 		editor.destroy();

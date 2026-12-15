@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import type { NodeType } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 
 export function moveBlock(editor: Editor, from: number, to: number): boolean {
@@ -28,6 +29,152 @@ export function moveBlock(editor: Editor, from: number, to: number): boolean {
 	return true;
 }
 
+export function moveListItem(
+	editor: Editor,
+	fromPos: number,
+	targetPos: number,
+	after: boolean,
+): boolean {
+	const { doc } = editor.state;
+	const node = doc.nodeAt(fromPos);
+	const target = doc.nodeAt(targetPos);
+	if (node?.type.name !== "listItem" || target?.type.name !== "listItem")
+		return false;
+	const size = node.nodeSize;
+	let listPos = -1;
+	let listEmpties = false;
+	doc.forEach((top, pos) => {
+		if (
+			listPos < 0 &&
+			pos < fromPos &&
+			fromPos < pos + top.nodeSize &&
+			(top.type.name === "bulletList" || top.type.name === "orderedList")
+		) {
+			listPos = pos;
+			listEmpties = top.childCount === 1;
+		}
+	});
+	if (listPos < 0) return false;
+	let insertAt = after ? targetPos + target.nodeSize : targetPos;
+	if (insertAt > fromPos) insertAt -= size;
+	if (listEmpties && insertAt > listPos) insertAt -= 2;
+	editor.commands.command(({ tr, dispatch }) => {
+		tr.setMeta("skipTrailingNode", true);
+		tr.delete(fromPos, fromPos + size);
+		if (listEmpties) tr.delete(listPos, listPos + 2);
+		tr.insert(insertAt, node);
+		tr.setSelection(
+			TextSelection.near(
+				tr.doc.resolve(Math.min(insertAt + 1, tr.doc.content.size)),
+			),
+		);
+		if (dispatch) dispatch(tr);
+		return true;
+	});
+	return true;
+}
+
+export function moveListItemToNewList(
+	editor: Editor,
+	fromPos: number,
+	targetIndex: number,
+): boolean {
+	const { doc } = editor.state;
+	const node = doc.nodeAt(fromPos);
+	if (node?.type.name !== "listItem") return false;
+	const size = node.nodeSize;
+	let listPos = -1;
+	let listEmpties = false;
+	let listType: NodeType | null = null;
+	let scan = 0;
+	for (const top of doc.children) {
+		if (
+			scan < fromPos &&
+			fromPos < scan + top.nodeSize &&
+			isListType(top.type.name)
+		) {
+			listPos = scan;
+			listEmpties = top.childCount === 1;
+			listType = top.type;
+			break;
+		}
+		scan += top.nodeSize;
+	}
+	if (listPos < 0 || !listType) return false;
+	let targetPos = 0;
+	const idx = Math.min(targetIndex, doc.childCount);
+	for (let j = 0; j < idx; j += 1) targetPos += doc.child(j).nodeSize;
+	let insertAt = targetPos;
+	if (targetPos > fromPos) insertAt -= size;
+	if (listEmpties && targetPos > listPos) insertAt -= 2;
+	const newList = listType.create(null, [node]);
+	editor.commands.command(({ tr, dispatch }) => {
+		tr.setMeta("skipTrailingNode", true);
+		tr.delete(fromPos, fromPos + size);
+		if (listEmpties) tr.delete(listPos, listPos + 2);
+		tr.insert(insertAt, newList);
+		tr.setSelection(
+			TextSelection.near(
+				tr.doc.resolve(Math.min(insertAt + 1, tr.doc.content.size)),
+			),
+		);
+		if (dispatch) dispatch(tr);
+		return true;
+	});
+	return true;
+}
+
+type Unit = {
+	el: HTMLElement;
+	pos: number;
+	size: number;
+	docIndex: number;
+	listType: string | null;
+};
+
+type Drop =
+	| { type: "block"; to: number }
+	| { type: "item"; targetPos: number; after: boolean }
+	| { type: "newList"; targetIndex: number }
+	| null;
+
+function isListType(name: string): boolean {
+	return name === "bulletList" || name === "orderedList";
+}
+
+function resolveDrop(us: Unit[], dragFrom: number, slot: number): Drop {
+	const from = us[dragFrom];
+	if (!from) return null;
+	const next = slot < us.length ? us[slot] : undefined;
+	const prev = slot > 0 ? us[slot - 1] : undefined;
+	if (from.listType) {
+		const candidates: { u: Unit; after: boolean }[] = [];
+		if (next && next.listType === from.listType)
+			candidates.push({ u: next, after: false });
+		if (prev && prev.listType === from.listType)
+			candidates.push({ u: prev, after: true });
+		for (const { u, after } of candidates) {
+			if (u.pos === from.pos) continue;
+			if (!after && u.pos === from.pos + from.size) continue;
+			if (after && u.pos + u.size === from.pos) continue;
+			return { type: "item", targetPos: u.pos, after };
+		}
+		if (candidates.length > 0) return null;
+		const childCount = us.length ? (us[us.length - 1]?.docIndex ?? -1) + 1 : 0;
+		return { type: "newList", targetIndex: next ? next.docIndex : childCount };
+	}
+	let to: number;
+	if (next) {
+		if (next.listType && prev?.listType === next.listType) return null;
+		to = next.docIndex;
+	} else {
+		if (!prev) return null;
+		to = prev.docIndex + 1;
+	}
+	if (to === from.docIndex || to === from.docIndex + 1) return null;
+	return { type: "block", to };
+}
+
 export function registerDragHandle(editor: Editor): () => void {
 	const { view } = editor;
 	const handle = document.createElement("button");
@@ -50,26 +197,66 @@ export function registerDragHandle(editor: Editor): () => void {
 	let grabDX = 0;
 	let grabDY = 0;
 
-	const blocks = () => Array.from(view.dom.children) as HTMLElement[];
+	const units = (): Unit[] => {
+		const els: HTMLElement[] = [];
+		for (const child of Array.from(view.dom.children)) {
+			const el = child as HTMLElement;
+			if (el.tagName === "UL" || el.tagName === "OL") {
+				for (const li of Array.from(el.children)) {
+					if (li.tagName === "LI") els.push(li as HTMLElement);
+				}
+			} else {
+				els.push(el);
+			}
+		}
+		const out: Unit[] = [];
+		let i = 0;
+		let docIndex = -1;
+		editor.state.doc.forEach((node, pos) => {
+			docIndex += 1;
+			if (isListType(node.type.name)) {
+				node.forEach((item, offset) => {
+					const el = els[i];
+					i += 1;
+					if (el)
+						out.push({
+							el,
+							pos: pos + 1 + offset,
+							size: item.nodeSize,
+							docIndex,
+							listType: node.type.name,
+						});
+				});
+			} else {
+				const el = els[i];
+				i += 1;
+				if (el)
+					out.push({
+						el,
+						pos,
+						size: node.nodeSize,
+						docIndex,
+						listType: null,
+					});
+			}
+		});
+		return out;
+	};
 
 	const boundaries = (): number[] => {
-		const children = blocks();
+		const us = units();
 		const mids: number[] = [];
-		for (let i = 1; i < children.length; i += 1) {
-			const prev = children[i - 1];
-			const next = children[i];
+		for (let i = 1; i < us.length; i += 1) {
+			const prev = us[i - 1]?.el.getBoundingClientRect();
+			const next = us[i]?.el.getBoundingClientRect();
 			if (!prev || !next) continue;
-			mids.push(
-				(prev.getBoundingClientRect().bottom +
-					next.getBoundingClientRect().top) /
-					2,
-			);
+			mids.push((prev.bottom + next.top) / 2);
 		}
 		return mids;
 	};
 
 	const slotAt = (y: number): number => {
-		const children = blocks();
+		const us = units();
 		const mids = boundaries();
 		let slot = 0;
 		while (slot < mids.length) {
@@ -77,8 +264,8 @@ export function registerDragHandle(editor: Editor): () => void {
 			if (mid === undefined || y <= mid) break;
 			slot += 1;
 		}
-		const last = children[children.length - 1];
-		if (last && y > last.getBoundingClientRect().bottom) return children.length;
+		const last = us[us.length - 1];
+		if (last && y > last.el.getBoundingClientRect().bottom) return us.length;
 		return slot;
 	};
 
@@ -88,28 +275,31 @@ export function registerDragHandle(editor: Editor): () => void {
 	};
 
 	const showHandle = (index: number) => {
-		const el = blocks()[index];
-		if (!el) {
+		const unit = units()[index];
+		if (!unit) {
 			hideHandle();
 			return;
 		}
-		const rect = el.getBoundingClientRect();
-		handle.style.left = `${rect.left - 26}px`;
+		const rect = unit.el.getBoundingClientRect();
+		const host = unit.listType
+			? unit.el.parentElement?.getBoundingClientRect()
+			: null;
+		handle.style.left = `${(host ?? rect).left - 26}px`;
 		handle.style.top = `${rect.top + rect.height / 2}px`;
 		handle.style.display = "block";
 		hoverIndex = index;
 	};
 
 	const showIndicator = (slot: number) => {
-		const children = blocks();
-		const el = children[Math.min(slot, children.length - 1)];
-		if (!el) return;
-		const rect = el.getBoundingClientRect();
+		const us = units();
+		const unit = us[Math.min(slot, us.length - 1)];
+		if (!unit) return;
+		const rect = unit.el.getBoundingClientRect();
 		const mids = boundaries();
 		const top =
 			slot === 0
 				? rect.top
-				: slot >= children.length
+				: slot >= us.length
 					? rect.bottom
 					: (mids[slot - 1] ?? rect.top);
 		indicator.style.left = `${rect.left}px`;
@@ -119,10 +309,10 @@ export function registerDragHandle(editor: Editor): () => void {
 	};
 
 	const updateIndicator = (slot: number) => {
-		if (slot === dragFrom || slot === dragFrom + 1) {
-			indicator.style.display = "none";
-		} else {
+		if (resolveDrop(units(), dragFrom, slot)) {
 			showIndicator(slot);
+		} else {
+			indicator.style.display = "none";
 		}
 	};
 
@@ -138,7 +328,7 @@ export function registerDragHandle(editor: Editor): () => void {
 			hideHandle();
 			return;
 		}
-		showHandle(Math.min(slotAt(event.clientY), blocks().length - 1));
+		showHandle(Math.min(slotAt(event.clientY), units().length - 1));
 	};
 
 	const onMouseDown = (event: MouseEvent) => {
@@ -146,14 +336,14 @@ export function registerDragHandle(editor: Editor): () => void {
 		event.preventDefault();
 		dragFrom = hoverIndex;
 		dragSlot = hoverIndex;
-		const el = blocks()[dragFrom];
-		if (el) {
-			const rect = el.getBoundingClientRect();
+		const unit = units()[dragFrom];
+		if (unit) {
+			const rect = unit.el.getBoundingClientRect();
 			grabDX = event.clientX - rect.left;
 			grabDY = event.clientY - rect.top;
 			ghost.style.width = `${rect.width}px`;
-			ghost.replaceChildren(el.cloneNode(true));
-			el.classList.add("dragging");
+			ghost.replaceChildren(unit.el.cloneNode(true));
+			unit.el.classList.add("dragging");
 		}
 		hideHandle();
 		updateIndicator(dragSlot);
@@ -175,14 +365,24 @@ export function registerDragHandle(editor: Editor): () => void {
 
 	const onDocMouseUp = () => {
 		if (dragFrom < 0) return;
+		const us = units();
 		const from = dragFrom;
 		const slot = dragSlot;
-		blocks()[from]?.classList.remove("dragging");
+		us[from]?.el.classList.remove("dragging");
 		indicator.style.display = "none";
 		ghost.style.display = "none";
 		dragFrom = -1;
 		dragSlot = -1;
-		moveBlock(editor, from, slot);
+		const unit = us[from];
+		const drop = resolveDrop(us, from, slot);
+		if (!unit || !drop) return;
+		if (drop.type === "item") {
+			moveListItem(editor, unit.pos, drop.targetPos, drop.after);
+		} else if (drop.type === "newList") {
+			moveListItemToNewList(editor, unit.pos, drop.targetIndex);
+		} else {
+			moveBlock(editor, unit.docIndex, drop.to);
+		}
 	};
 
 	document.addEventListener("mousemove", onMouseMove);
