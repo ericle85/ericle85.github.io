@@ -79,12 +79,19 @@ function fakeRects(editor: InstanceType<typeof Editor>) {
 		({ left: 0, right: 100, top: 0, bottom: 60 }) as DOMRect;
 }
 
-function mouse(type: string, x: number, y: number, target: EventTarget) {
+function mouse(
+	type: string,
+	x: number,
+	y: number,
+	target: EventTarget,
+	buttons = 0,
+) {
 	const event = new MouseEvent(type, {
 		bubbles: true,
 		cancelable: true,
 		clientX: x,
 		clientY: y,
+		buttons,
 	});
 	target.dispatchEvent(event);
 	return event;
@@ -149,6 +156,47 @@ test("mousedown outside a block blurs the editor and clears the caret", () => {
 	expect(editor.isFocused).toBe(false);
 	expect(domWindow.getSelection()?.rangeCount ?? 0).toBe(0);
 
+	stop();
+	editor.destroy();
+});
+
+test("rectangle drag inside the editor cancels ProseMirror's drag selection", () => {
+	const editor = makeEditor();
+	fakeRects(editor);
+	const stop = registerSelectionRect(editor);
+	const input = (editor.view as unknown as { input: { mouseDown: unknown } }).input;
+
+	mouse("mousedown", 50, 10, editor.view.dom);
+	expect(input.mouseDown).not.toBeNull();
+	mouse("mousemove", 50, 40, editor.view.dom, 1);
+	expect(input.mouseDown).toBeNull();
+	mouse("mouseup", 50, 40, editor.view.dom, 1);
+
+	const children = Array.from(editor.view.dom.children);
+	expect(
+		(children[0] as HTMLElement).classList.contains("selected-block"),
+	).toBe(true);
+	expect(editor.state.selection.empty).toBe(true);
+	stop();
+	editor.destroy();
+});
+
+test("ending a rectangle collapses a leftover text selection", () => {
+	const editor = makeEditor();
+	fakeRects(editor);
+	const stop = registerSelectionRect(editor);
+
+	editor.commands.setTextSelection({
+		from: 1,
+		to: editor.state.doc.content.size - 1,
+	});
+	expect(editor.state.selection.empty).toBe(false);
+
+	mouse("mousedown", 200, 0, domDocument.body);
+	mouse("mousemove", 50, 30, domDocument);
+	mouse("mouseup", 50, 30, domDocument);
+
+	expect(editor.state.selection.empty).toBe(true);
 	stop();
 	editor.destroy();
 });

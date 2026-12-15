@@ -81,7 +81,11 @@ export function registerSelectionRect(editor: Editor): () => void {
 			Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY) < 1
 		)
 			return;
-		moved = true;
+		if (!moved) {
+			moved = true;
+			(view as unknown as { input: { mouseDown?: { done(): void } } }).input
+				.mouseDown?.done();
+		}
 		event.preventDefault();
 		window.getSelection()?.removeAllRanges();
 		highlight(startX, startY, event.clientX, event.clientY);
@@ -98,6 +102,8 @@ export function registerSelectionRect(editor: Editor): () => void {
 			return;
 		}
 		event.preventDefault();
+		if (!editor.state.selection.empty)
+			editor.commands.setTextSelection(editor.state.selection.from);
 		document.addEventListener(
 			"click",
 			(event) => {
