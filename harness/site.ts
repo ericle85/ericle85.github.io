@@ -352,9 +352,13 @@ async function cmdCheck(): Promise<void> {
 	process.exitCode = 1;
 }
 
-async function cmdReset(): Promise<void> {
+export function resetSandbox(): void {
 	rmSync(SANDBOX_PAGES, { recursive: true, force: true });
 	ensureSandbox();
+}
+
+async function cmdReset(): Promise<void> {
+	resetSandbox();
 	console.log("sandbox reset from pages/");
 }
 
@@ -362,9 +366,10 @@ function htmlResponse(dist: string): Response {
 	return new Response(Bun.file(join(dist, "index.html")));
 }
 
-async function cmdServe(flags: Flags): Promise<void> {
+export async function startServe(
+	port = 4173,
+): Promise<{ port: number; url: string; stop: () => void }> {
 	ensureSandbox();
-	const port = Number(flag(flags, "port") ?? 4173);
 	const dist = join(ROOT, "dist");
 	if (!existsSync(join(dist, "index.html"))) {
 		console.log("dist/ missing, running build...");
@@ -404,9 +409,17 @@ async function cmdServe(flags: Flags): Promise<void> {
 			return new Response("not found", { status: 404 });
 		},
 	});
-	console.log(
-		`serving http://localhost:${server.port} (pages from ${SANDBOX_PAGES})`,
-	);
+	if (server.port === undefined) throw new Error("could not bind a port");
+	return {
+		port: server.port,
+		url: `http://localhost:${server.port}`,
+		stop: () => server.stop(true),
+	};
+}
+
+async function cmdServe(flags: Flags): Promise<void> {
+	const { url } = await startServe(Number(flag(flags, "port") ?? 4173));
+	console.log(`serving ${url} (pages from ${SANDBOX_PAGES})`);
 }
 
 async function runStep(browser: Browser, step: string): Promise<void> {
@@ -631,7 +644,9 @@ async function main(): Promise<void> {
 	}
 }
 
-main().catch((error) => {
-	console.error(errorMessage(error));
-	process.exitCode = 1;
-});
+if (import.meta.main) {
+	main().catch((error) => {
+		console.error(errorMessage(error));
+		process.exitCode = 1;
+	});
+}

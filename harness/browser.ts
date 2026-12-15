@@ -20,7 +20,7 @@ const COMMAND_TIMEOUT_MS = 15_000;
 
 const KEY_DEFINITIONS: Record<
 	string,
-	{ key: string; code: string; keyCode: number; text?: string }
+	{ key: string; code: string; keyCode: number; text?: string; shift?: boolean }
 > = {
 	Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
 	Escape: { key: "Escape", code: "Escape", keyCode: 27 },
@@ -31,12 +31,16 @@ const KEY_DEFINITIONS: Record<
 	ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
 	ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
 	Tab: { key: "Tab", code: "Tab", keyCode: 9 },
+	"Shift-Tab": { key: "Tab", code: "Tab", keyCode: 9, shift: true },
 };
 
 export type Browser = {
 	navigate(url: string): Promise<void>;
 	eval(expression: string): Promise<unknown>;
 	click(selector: string, fx?: number, fy?: number): Promise<void>;
+	hover(x: number, y: number): Promise<void>;
+	mouseDown(x: number, y: number): Promise<void>;
+	mouseUp(x: number, y: number): Promise<void>;
 	type(text: string): Promise<void>;
 	press(key: string): Promise<void>;
 	startScreencast(
@@ -210,6 +214,20 @@ export async function attachBrowser(
 		});
 	};
 
+	const mouse = (
+		type: "mouseMoved" | "mousePressed" | "mouseReleased",
+		x: number,
+		y: number,
+	): Promise<Record<string, unknown>> =>
+		send("Input.dispatchMouseEvent", {
+			type,
+			x,
+			y,
+			button: type === "mouseMoved" ? undefined : "left",
+			buttons: type === "mousePressed" ? 1 : 0,
+			clickCount: type === "mouseMoved" ? undefined : 1,
+		});
+
 	const evalJs = async (
 		expression: string,
 		timeoutMs?: number,
@@ -269,28 +287,18 @@ export async function attachBrowser(
 					return { x: rect.left + rect.width * ${fx}, y: rect.top + rect.height * ${fy} };
 				})()`,
 			)) as { x: number; y: number };
-			await send("Input.dispatchMouseEvent", {
-				type: "mouseMoved",
-				x: point.x,
-				y: point.y,
-				buttons: 0,
-			});
-			await send("Input.dispatchMouseEvent", {
-				type: "mousePressed",
-				x: point.x,
-				y: point.y,
-				button: "left",
-				buttons: 1,
-				clickCount: 1,
-			});
-			await send("Input.dispatchMouseEvent", {
-				type: "mouseReleased",
-				x: point.x,
-				y: point.y,
-				button: "left",
-				buttons: 0,
-				clickCount: 1,
-			});
+			await mouse("mouseMoved", point.x, point.y);
+			await mouse("mousePressed", point.x, point.y);
+			await mouse("mouseReleased", point.x, point.y);
+		},
+		async hover(x, y) {
+			await mouse("mouseMoved", x, y);
+		},
+		async mouseDown(x, y) {
+			await mouse("mousePressed", x, y);
+		},
+		async mouseUp(x, y) {
+			await mouse("mouseReleased", x, y);
 		},
 		async type(text: string) {
 			await send("Input.insertText", { text });
@@ -343,6 +351,7 @@ export async function attachBrowser(
 				code: definition.code,
 				windowsVirtualKeyCode: definition.keyCode,
 				nativeVirtualKeyCode: definition.keyCode,
+				...(definition.shift ? { modifiers: 8 } : {}),
 			};
 			await send("Input.dispatchKeyEvent", {
 				type: "keyDown",
