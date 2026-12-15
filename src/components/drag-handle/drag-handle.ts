@@ -236,11 +236,25 @@ function registerDragHandle(editor: Editor): () => void {
     const onMouseDown = (event: MouseEvent) => handleMouseDown(state, event);
     const onDocMouseMove = (event: MouseEvent) => handleDocMouseMove(state, event);
     const onDocMouseUp = () => handleDocMouseUp(state);
+    const onDocUpdate = () => {
+        if (state.dragFrom < 0) {
+            hideHandle(state);
+        }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (state.dragFrom < 0 && event.key.startsWith("Arrow")) {
+            hideHandle(state);
+        }
+    };
     document.addEventListener("mousemove", onMouseMove);
     state.handle.addEventListener("mousedown", onMouseDown);
     document.addEventListener("mousemove", onDocMouseMove);
     document.addEventListener("mouseup", onDocMouseUp);
+    editor.on("update", onDocUpdate);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
+        editor.off("update", onDocUpdate);
+        document.removeEventListener("keydown", onKeyDown, true);
         document.removeEventListener("mousemove", onMouseMove);
         state.handle.removeEventListener("mousedown", onMouseDown);
         document.removeEventListener("mousemove", onDocMouseMove);

@@ -16,6 +16,10 @@ function visibleScript(selector: string): string {
     return `Boolean(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length)`;
 }
 
+function anyVisibleScript(selector: string): string {
+    return `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).some((el) => el.getClientRects().length > 0)`;
+}
+
 async function drag({
     browser,
     source,
@@ -97,6 +101,22 @@ const rectSelectScript = `(() => {
     };
 })()`;
 
+const dragSelectedScript = `(() => {
+    const editor = document.querySelector(".tiptap");
+    if (!editor) throw new Error("no editor");
+    const blocks = Array.from(editor.children);
+    const grab = blocks.find((el) => el.textContent === "Alpha" && el.classList.contains("selected-block"));
+    const last = blocks[blocks.length - 1];
+    if (!grab || !last) throw new Error("missing drag blocks");
+    const grabRect = grab.getBoundingClientRect();
+    const lastRect = last.getBoundingClientRect();
+    return {
+        x: grabRect.left + grabRect.width / 2,
+        y: grabRect.top + grabRect.height / 2,
+        targetY: lastRect.bottom + 40
+    };
+})()`;
+
 async function reloadAction({ browser }: PerformContext): Promise<void> {
     await browser.navigate(String(await browser.eval("location.href")));
 }
@@ -173,6 +193,20 @@ async function rectSelectAction({ browser }: PerformContext): Promise<void> {
     assert.equal(await browser.eval(visibleScript(".selection-rect")), false);
 }
 
+async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
+    const pts = (await browser.eval(dragSelectedScript)) as { x: number; y: number; targetY: number };
+    await browser.mouseDown(pts.x, pts.y);
+    await browser.hover(pts.x, pts.targetY);
+    try {
+        assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), true);
+        assert.equal(await browser.eval('document.querySelectorAll(".tiptap > .selected-block.dragging").length'), 3);
+    } finally {
+        await browser.mouseUp(pts.x, pts.targetY);
+    }
+    assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), false);
+    assert.equal(await browser.eval(anyVisibleScript(".tiptap > .dragging")), false);
+}
+
 type OpAction = (ctx: PerformContext) => Promise<void>;
 
 const opActions: Record<string, OpAction> = {
@@ -222,6 +256,7 @@ const opActions: Record<string, OpAction> = {
     indent: ({ browser }) => pressAt(browser, `${list} > li:nth-child(2) > p`, "Tab"),
     outdent: ({ browser }) => pressAt(browser, `${list} li li > p`, "Shift-Tab"),
     rectSelect: rectSelectAction,
+    dragSelected: dragSelectedAction,
     deleteSelected: ({ browser }) => browser.press("Backspace"),
 };
 

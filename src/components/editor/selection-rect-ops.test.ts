@@ -55,6 +55,10 @@ test("dragging selected blocks reorders them and keeps the selection", () => {
     const before = [...editor.view.dom.children];
     mouse({ type: "mousedown", x: 50, y: 10, target: before[0] as HTMLElement });
     mouse({ type: "mousemove", x: 50, y: 50, target: domDocument });
+    const dragging = editor.view.dom.querySelectorAll(":scope > .dragging");
+
+    expect([...dragging].map((el) => el.textContent)).toEqual(["a", "b"]);
+
     mouse({ type: "mouseup", x: 50, y: 50, target: domDocument });
 
     const after = [...editor.view.dom.children];

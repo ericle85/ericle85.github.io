@@ -1,8 +1,10 @@
 import type { Editor } from "@tiptap/core";
 import {
     blockEls,
+    clearDragging,
     clearSelection,
     deleteSelected,
+    markDragging,
     markSelected,
     moveSelected,
     selectedIndices,
@@ -120,18 +122,9 @@ function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void
     ctx.indicator.style.display = "block";
 }
 
-function startBlockDrag(ctx: RectContext): void {
-    const els = blockEls(ctx.editor);
-    for (const i of selectedIndices(ctx.editor)) {
-        els[i]?.classList.add("dragging");
-    }
-}
-
 function finishBlockDrag(ctx: RectContext, y: number): void {
     const els = blockEls(ctx.editor);
-    for (const el of els) {
-        el.classList.remove("dragging");
-    }
+    clearDragging(ctx.editor);
     ctx.indicator.style.display = "none";
     const moved = moveSelected(ctx.editor, selectedIndices(ctx.editor), slotForY(els, y));
     markSelected(ctx.editor, moved);
@@ -149,7 +142,7 @@ function beginDragIfNeeded(ctx: RectContext, dx: number): boolean {
     state.moved = true;
     cancelProseMirrorMouse(ctx);
     if (state.blockDrag) {
-        startBlockDrag(ctx);
+        markDragging(ctx.editor, selectedIndices(ctx.editor));
     }
     return true;
 }
@@ -285,9 +278,11 @@ function registerSelectionRect(editor: Editor): () => void {
         document.removeEventListener("keydown", ctx.onKey, true);
         rect.remove();
         indicator.remove();
-        if (!editor.isDestroyed) {
-            clearSelection(editor);
+        if (editor.isDestroyed) {
+            return;
         }
+        clearDragging(editor);
+        clearSelection(editor);
     };
 }
 

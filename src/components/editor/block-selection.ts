@@ -1,10 +1,11 @@
 import { type Editor, Extension } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { posOfIndex } from "../drag-handle/drag-handle-moves";
 
-const SELECTION_KEY = new PluginKey("blockSelection");
+const SELECTION_KEY = new PluginKey<Set<number>>("blockSelection");
+const DRAGGING_KEY = new PluginKey<Set<number>>("blockDragging");
 
 function blockPositions(doc: PMNode): number[] {
     const positions: number[] = [];
@@ -16,49 +17,48 @@ function blockPositions(doc: PMNode): number[] {
     return positions;
 }
 
-function selectedDecorations(state: EditorState, selected: Set<number>): Decoration[] {
+function blockDecorations(state: EditorState, indices: Set<number>, className: string): Decoration[] {
     const positions = blockPositions(state.doc);
     return state.doc.children.flatMap((child, i) => {
-        if (!selected.has(i)) {
+        if (!indices.has(i)) {
             return [];
         }
         const pos = positions[i]!;
-        return [Decoration.node(pos, pos + child.nodeSize, { class: "selected-block" })];
+        return [Decoration.node(pos, pos + child.nodeSize, { class: className })];
     });
 }
 
-function decorationSet(state: EditorState): DecorationSet {
-    const selected = SELECTION_KEY.getState(state);
-    if (!selected || selected.size === 0) {
+function decorationSet(state: EditorState, key: PluginKey<Set<number>>, className: string): DecorationSet {
+    const indices = key.getState(state);
+    if (!indices || indices.size === 0) {
         return DecorationSet.empty;
     }
-    return DecorationSet.create(state.doc, selectedDecorations(state, selected));
+    return DecorationSet.create(state.doc, blockDecorations(state, indices, className));
 }
 
-const blockSelectionPlugin = new Plugin<Set<number>>({
-    key: SELECTION_KEY,
-    state: {
-        init: () => new Set<number>(),
-        apply: (tr, old) => {
-            if (tr.docChanged) {
-                return new Set<number>();
-            }
-            const meta = tr.getMeta(SELECTION_KEY);
-            if (meta instanceof Set) {
-                return meta as Set<number>;
-            }
-            return old;
-        },
-    },
-    props: {
-        decorations: (state) => decorationSet(state),
-    },
-});
+function nextBlockIndices(tr: Transaction, old: Set<number>, key: PluginKey<Set<number>>): Set<number> {
+    if (tr.docChanged) {
+        return new Set();
+    }
+    const meta = tr.getMeta(key);
+    if (meta instanceof Set) {
+        return meta as Set<number>;
+    }
+    return old;
+}
+
+function blockPlugin(key: PluginKey<Set<number>>, className: string): Plugin<Set<number>> {
+    return new Plugin({
+        key,
+        state: { init: () => new Set<number>(), apply: (tr, old) => nextBlockIndices(tr, old, key) },
+        props: { decorations: (state) => decorationSet(state, key, className) },
+    });
+}
 
 const BlockSelection = Extension.create({
     name: "blockSelection",
     addProseMirrorPlugins() {
-        return [blockSelectionPlugin];
+        return [blockPlugin(SELECTION_KEY, "selected-block"), blockPlugin(DRAGGING_KEY, "dragging")];
     },
 });
 
@@ -78,9 +78,10 @@ function sameIndices(a: number[], b: number[]): boolean {
     return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
-function setSelection(editor: Editor, indices: number[]): void {
+function setBlockIndices(editor: Editor, key: PluginKey<Set<number>>, indices: number[]): void {
     editor.commands.command(({ tr, dispatch }) => {
-        tr.setMeta(SELECTION_KEY, new Set(indices));
+        tr.setMeta("skipTrailingNode", true);
+        tr.setMeta(key, new Set(indices));
         dispatch?.(tr);
         return true;
     });
@@ -91,14 +92,25 @@ function markSelected(editor: Editor, indices: number[]): void {
     if (sameIndices(selectedIndices(editor), next)) {
         return;
     }
-    setSelection(editor, next);
+    setBlockIndices(editor, SELECTION_KEY, next);
 }
 
 function clearSelection(editor: Editor): void {
     if (selectedIndices(editor).length === 0) {
         return;
     }
-    setSelection(editor, []);
+    setBlockIndices(editor, SELECTION_KEY, []);
+}
+
+function markDragging(editor: Editor, indices: number[]): void {
+    setBlockIndices(editor, DRAGGING_KEY, indices);
+}
+
+function clearDragging(editor: Editor): void {
+    const indices = DRAGGING_KEY.getState(editor.state);
+    if (indices && indices.size > 0) {
+        markDragging(editor, []);
+    }
 }
 
 function deleteSelected(editor: Editor): boolean {
@@ -131,6 +143,7 @@ function moveSelected(editor: Editor, indices: number[], slot: number): number[]
     }
     const insertAt = slot - valid.filter((s) => s < slot).length;
     editor.commands.command(({ tr, dispatch }) => {
+        tr.setMeta("skipTrailingNode", true);
         const nodes = valid.map((i) => tr.doc.child(i));
         for (let r = valid.length - 1; r >= 0; r -= 1) {
             const i = valid[r]!;
@@ -145,4 +158,14 @@ function moveSelected(editor: Editor, indices: number[], slot: number): number[]
     return valid.map((_, rank) => insertAt + rank);
 }
 
-export { BlockSelection, blockEls, clearSelection, deleteSelected, markSelected, moveSelected, selectedIndices };
+export {
+    BlockSelection,
+    blockEls,
+    clearDragging,
+    clearSelection,
+    deleteSelected,
+    markDragging,
+    markSelected,
+    moveSelected,
+    selectedIndices,
+};

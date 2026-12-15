@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { headingText } from "../editor/editor-test-helpers";
+import { headingText, keydown } from "../editor/editor-test-helpers";
 import { registerDragHandle } from "./drag-handle";
 import { domDocument, domWindow, installDomGlobals } from "../editor/editor-test-setup";
 import {
@@ -60,6 +60,39 @@ test("drag handle shows on hover and reorders blocks on drop", () => {
         expect(domDocument.querySelector(".drag-handle")).toBeNull();
         expect(domDocument.querySelector(".drop-indicator")).toBeNull();
         expect(domDocument.querySelector(".drag-ghost")).toBeNull();
+    } finally {
+        cleanup?.();
+        editor.destroy();
+    }
+});
+
+test("drag handle hides when the user starts typing or presses an arrow key", () => {
+    const editor = makeDragEditor(textDoc("a", "b", "c"));
+    let cleanup: (() => void) | null = null;
+    try {
+        cleanup = registerDragHandle(editor);
+        const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+
+        mouse(editor.view.dom, "mousemove", 0);
+        expect(handle?.style.display).toBe("block");
+
+        editor.commands.insertContent("x");
+
+        expect(handle?.style.display).toBe("none");
+
+        mouse(editor.view.dom, "mousemove", 0);
+        expect(handle?.style.display).toBe("block");
+
+        keydown(editor, "ArrowDown");
+
+        expect(handle?.style.display).toBe("none");
+
+        mouse(editor.view.dom, "mousemove", 0);
+        expect(handle?.style.display).toBe("block");
+
+        keydown(editor, "a");
+
+        expect(handle?.style.display).toBe("block");
     } finally {
         cleanup?.();
         editor.destroy();
