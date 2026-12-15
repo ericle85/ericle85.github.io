@@ -52,6 +52,20 @@ const fixture = {
 		paragraph(),
 	],
 };
+const olistFixture = {
+	type: "doc",
+	content: [
+		paragraph("Gap"),
+		{
+			type: "orderedList",
+			content: ["One", "Two", "Three"].map((text) => ({
+				type: "listItem",
+				content: [paragraph(text)],
+			})),
+		},
+	],
+};
+const splitTrace = join(import.meta.dir, "traces/split-olist.json");
 
 async function serve() {
 	const vite = await createServer({
@@ -65,10 +79,15 @@ async function serve() {
 						if (!req.url?.startsWith("/pages/")) return next();
 						const data =
 							req.url === "/pages/index.json"
-								? [{ slug: "home", title: "Home", parent: null }]
+								? [
+										{ slug: "home", title: "Home", parent: null },
+										{ slug: "olist", title: "Olist", parent: "home" },
+									]
 								: req.url === "/pages/home.json"
 									? fixture
-									: undefined;
+									: req.url === "/pages/olist.json"
+										? olistFixture
+										: undefined;
 						res.statusCode = data ? 200 : 404;
 						res.setHeader("Content-Type", "application/json");
 						res.end(JSON.stringify(data ?? null));
@@ -140,6 +159,29 @@ async function perform(
 		await browser.press(key);
 	};
 	switch (op) {
+		case "initOlist":
+			return browser.navigate(`${url}/olist`);
+		case "splitListDrag": {
+			const from = (await browser.eval(`(() => {
+				const el = Array.from(document.querySelectorAll(".tiptap > p")).find(p => p.textContent === "Gap");
+				if (!el) throw new Error("no Gap block");
+				const { left, top, width, height } = el.getBoundingClientRect();
+				return { x: left + width / 2, y: top + height / 2 };
+			})()`)) as Point;
+			await browser.hover(from.x, from.y);
+			await browser.waitFor(".drag-handle:not([style*='display: none'])");
+			const handle = await center(browser, ".drag-handle");
+			await browser.mouseDown(handle.x, handle.y);
+			const to = (await browser.eval(`(() => {
+				const list = document.querySelector(".tiptap > ol");
+				if (!list || list.children.length < 2) throw new Error("no ordered list");
+				const rect = list.children[1].getBoundingClientRect();
+				return { x: rect.left + 20, y: rect.top - 2 };
+			})()`)) as Point;
+			await browser.hover(to.x, to.y);
+			await browser.mouseUp(to.x, to.y);
+			return;
+		}
 		case "init":
 			return browser.navigate(url);
 		case "missing":
@@ -326,7 +368,7 @@ async function replay(
 ) {
 	const { states } = (await Bun.file(path).json()) as Trace;
 	assert(
-		states.length > 1 && states[0]?.s.op === "init",
+		states.length > 1 && states[0]?.s.op.startsWith("init"),
 		`Not a page trace: ${path}`,
 	);
 	for (const [index, { s }] of states.entries()) {
@@ -383,15 +425,18 @@ async function main(paths: string[], video?: string) {
 				`--out-itf=${dir}/sample-{seq}.json`,
 			);
 		}
-		const files = dir
+		const generated = dir
 			? (await readdir(dir))
 					.filter((file) => file.endsWith(".json"))
 					.sort()
 					.map((file) => join(dir, file))
 			: paths;
-		assert(files.length, "Quint produced no traces");
+		assert(generated.length, "Quint produced no traces");
+		const files = dir ? [...generated, splitTrace] : generated;
 		let selected = files;
 		if (video && !paths.length) {
+			selected = [splitTrace];
+		} else if (video) {
 			const lengths: [string, number][] = [];
 			for (const file of files) {
 				const { states } = (await Bun.file(file).json()) as Trace;
@@ -425,7 +470,7 @@ async function main(paths: string[], video?: string) {
 				}
 				try {
 					for (const path of selected) {
-						await replay(browser, url, path, video ? 400 : 0);
+						await replay(browser, url, path, video ? 900 : 0);
 					}
 				} finally {
 					if (video) {
