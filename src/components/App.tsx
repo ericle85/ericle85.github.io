@@ -22,6 +22,7 @@ import {
 } from "../lib/store";
 import { GhostText } from "./blocks/ghost-text";
 import { registerDragHandle } from "./drag-handle";
+import { indentText, outdentText } from "./indent";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 
 type PageState = { slug: string; doc: JSONContent };
@@ -114,6 +115,26 @@ export default function App() {
 		if (!editing) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && !isSlashMenuOpen()) setEditing(false);
+			if (event.key !== "Tab") return;
+			const editor = editorRef.current;
+			if (!editor) return;
+			const { $from } = editor.state.selection;
+			const inListChild =
+				$from.depth > 1 &&
+				$from.node($from.depth - 1).type.name === "listItem" &&
+				$from.index($from.depth - 1) > 0;
+			if (
+				!isSlashMenuOpen() &&
+				editor.isFocused &&
+				$from.parent.type.name === "paragraph" &&
+				(!editor.isActive("listItem") || inListChild)
+			) {
+				event.preventDefault();
+				if (event.shiftKey) outdentText(editor);
+				else indentText(editor);
+				return;
+			}
+			if (!editor.isActive("listItem")) event.preventDefault();
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
