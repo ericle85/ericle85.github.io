@@ -109,8 +109,7 @@ test("drag from outside highlights intersecting blocks and selects them", () => 
 	expect(
 		(children[2] as HTMLElement).classList.contains("selected-block"),
 	).toBe(false);
-	const { from, to } = editor.state.selection;
-	expect(editor.state.doc.textBetween(from, to)).toBe("ab");
+	expect(editor.state.selection.empty).toBe(true);
 	const overlay = domDocument.body.querySelector(
 		".selection-rect",
 	) as HTMLElement;
@@ -165,8 +164,7 @@ test("drag starting inside the editor selects blocks", () => {
 	expect(
 		(children[2] as HTMLElement).classList.contains("selected-block"),
 	).toBe(false);
-	const { from, to } = editor.state.selection;
-	expect(editor.state.doc.textBetween(from, to)).toBe("ab");
+	expect(editor.state.selection.empty).toBe(true);
 	stop();
 	editor.destroy();
 });

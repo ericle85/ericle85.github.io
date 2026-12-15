@@ -153,7 +153,7 @@ export function createSlashMenuExtension(editor: Editor, currentSlug: string) {
 		});
 		const hint = document.createElement("div");
 		hint.className = "slash-hint";
-		hint.textContent = "↑↓ navigate · Enter select · Esc close";
+		hint.textContent = "Esc close";
 		popup.appendChild(hint);
 	};
 

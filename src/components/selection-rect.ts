@@ -1,5 +1,4 @@
 import type { Editor } from "@tiptap/core";
-import { posOfIndex } from "./drag-handle";
 
 export function registerSelectionRect(editor: Editor): () => void {
 	const { view } = editor;
@@ -104,13 +103,7 @@ export function registerSelectionRect(editor: Editor): () => void {
 			{ capture: true, once: true },
 		);
 		const indices = intersecting(startX, startY, event.clientX, event.clientY);
-		const first = indices[0];
-		const last = indices[indices.length - 1];
-		if (first === undefined || last === undefined) return;
-		const { doc } = editor.state;
-		const from = posOfIndex(doc, first);
-		const to = posOfIndex(doc, last + 1);
-		editor.commands.setTextSelection({ from, to });
+		if (indices.length === 0) return;
 		markSelected(indices);
 	};
 
