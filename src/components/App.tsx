@@ -21,6 +21,7 @@ import {
 	subscribe,
 } from "../lib/store";
 import { GhostText } from "./blocks/ghost-text";
+import { registerDragHandle } from "./drag-handle";
 import { isSlashMenuOpen, registerSlashMenu } from "./slash-menu";
 
 type PageState = { slug: string; doc: JSONContent };
@@ -48,6 +49,11 @@ function PageEditor({
 	useEffect(() => {
 		registerSlashMenu(editor, slug);
 	}, [editor, slug]);
+
+	useEffect(() => {
+		if (!editable || !editor) return;
+		return registerDragHandle(editor);
+	}, [editor, editable]);
 
 	useEffect(() => {
 		editorRef.current = editor;

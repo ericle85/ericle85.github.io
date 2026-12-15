@@ -1,0 +1,223 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+
+const domWindow = new Window({
+	url: "http://localhost/",
+}) as unknown as Window & typeof globalThis;
+
+const domDocument = domWindow.document as unknown as Document;
+
+for (const [key, value] of Object.entries({
+	window: domWindow,
+	document: domDocument,
+	navigator: domWindow.navigator,
+	Element: domWindow.Element,
+	HTMLElement: domWindow.HTMLElement,
+	Text: domWindow.Text,
+	DocumentFragment: domWindow.DocumentFragment,
+	DOMRect: domWindow.DOMRect,
+	Node: domWindow.Node,
+	Event: domWindow.Event,
+	MouseEvent: domWindow.MouseEvent,
+})) {
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
+const { Editor } = await import("@tiptap/core");
+const { default: StarterKit } = await import("@tiptap/starter-kit");
+const { moveBlock, registerDragHandle } = await import("./drag-handle");
+const { Text } = await import("./blocks/text");
+const { Header } = await import("./blocks/header");
+const { ListItem } = await import("./blocks/list");
+const { Divider } = await import("./blocks/divider");
+const { Subpage } = await import("./blocks/subpage");
+
+function makeEditor(content: object): InstanceType<typeof Editor> {
+	const element = domDocument.createElement("div");
+	domDocument.body.appendChild(element);
+	return new Editor({
+		element,
+		extensions: [
+			StarterKit.configure({
+				paragraph: false,
+				heading: false,
+				listItem: false,
+				horizontalRule: false,
+			}),
+			Text,
+			Header,
+			ListItem,
+			Divider,
+			Subpage,
+		],
+		content,
+	});
+}
+
+function textDoc(...texts: string[]) {
+	return {
+		type: "doc",
+		content: texts.map((text) => ({
+			type: "paragraph",
+			content: [{ type: "text", text }],
+		})),
+	};
+}
+
+function types(editor: InstanceType<typeof Editor>): string[] {
+	return JSON.parse(JSON.stringify(editor.getJSON())).content.map(
+		(node: { type: string }) => node.type,
+	);
+}
+
+function texts(editor: InstanceType<typeof Editor>): string[] {
+	return JSON.parse(JSON.stringify(editor.getJSON())).content.map(
+		(node: { content?: { text?: string }[] }) => node.content?.[0]?.text ?? "",
+	);
+}
+
+test("moveBlock moves a block down and up", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	expect(moveBlock(editor, 0, 2)).toBe(true);
+	expect(texts(editor)).toEqual(["b", "a", "c"]);
+	expect(moveBlock(editor, 2, 0)).toBe(true);
+	expect(texts(editor)).toEqual(["c", "b", "a"]);
+	editor.destroy();
+});
+
+test("moveBlock is a no-op for the same slot and returns false", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	expect(moveBlock(editor, 1, 1)).toBe(false);
+	expect(moveBlock(editor, 1, 2)).toBe(false);
+	expect(moveBlock(editor, -1, 0)).toBe(false);
+	expect(moveBlock(editor, 3, 0)).toBe(false);
+	expect(texts(editor)).toEqual(["a", "b", "c"]);
+	editor.destroy();
+});
+
+test("moveBlock handles mixed block sizes including lists", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{ type: "paragraph", content: [{ type: "text", text: "intro" }] },
+			{
+				type: "bulletList",
+				content: [
+					{ type: "listItem", content: [{ type: "paragraph" }] },
+					{ type: "listItem", content: [{ type: "paragraph" }] },
+				],
+			},
+			{ type: "horizontalRule" },
+			{ type: "paragraph", content: [{ type: "text", text: "outro" }] },
+		],
+	});
+	expect(moveBlock(editor, 0, 3)).toBe(true);
+	expect(types(editor)).toEqual([
+		"bulletList",
+		"horizontalRule",
+		"paragraph",
+		"paragraph",
+	]);
+	expect(texts(editor)).toEqual(["", "", "intro", "outro"]);
+	expect(moveBlock(editor, 3, 0)).toBe(true);
+	expect(types(editor)).toEqual([
+		"paragraph",
+		"bulletList",
+		"horizontalRule",
+		"paragraph",
+	]);
+	expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+	editor.destroy();
+});
+
+test("moveBlock places the cursor inside the moved block", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	moveBlock(editor, 2, 0);
+	expect(editor.state.selection.$from.parent.textContent).toBe("c");
+	editor.destroy();
+});
+
+test("moveBlock does not append a trailing paragraph when the move ends on a non-paragraph", () => {
+	const editor = makeEditor({
+		type: "doc",
+		content: [
+			{
+				type: "heading",
+				attrs: { level: 1 },
+				content: [{ type: "text", text: "Eric Le" }],
+			},
+			{ type: "paragraph", content: [{ type: "text", text: "Hello World" }] },
+		],
+	});
+	moveBlock(editor, 1, 0);
+	expect(texts(editor)).toEqual(["Hello World", "Eric Le"]);
+	expect(types(editor)).toEqual(["paragraph", "heading"]);
+	editor.destroy();
+});
+
+function blockEl(
+	editor: InstanceType<typeof Editor>,
+	index: number,
+): HTMLElement | null {
+	return editor.view.dom.children.item(index) as HTMLElement | null;
+}
+
+function mouse(target: EventTarget, type: string, clientY: number) {
+	target.dispatchEvent(
+		new MouseEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			clientY,
+		}),
+	);
+}
+
+test("drag handle shows on hover and reorders blocks on drop", () => {
+	const editor = makeEditor(textDoc("a", "b", "c"));
+	const cleanup = registerDragHandle(editor);
+	const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+	const indicator =
+		domDocument.querySelector<HTMLDivElement>(".drop-indicator");
+	expect(handle).not.toBeNull();
+	expect(handle?.style.display).toBe("none");
+
+	mouse(editor.view.dom, "mousemove", 0);
+	expect(handle?.style.display).toBe("block");
+	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
+
+	handle?.dispatchEvent(
+		new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+	);
+	expect(handle?.style.display).toBe("none");
+	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(true);
+	expect(indicator?.style.display).toBe("block");
+
+	mouse(domDocument, "mousemove", 5);
+	expect(indicator?.style.display).toBe("block");
+
+	mouse(domDocument, "mouseup", 5);
+	expect(texts(editor)).toEqual(["b", "a", "c"]);
+	expect(blockEl(editor, 0)?.classList.contains("dragging")).toBe(false);
+	expect(indicator?.style.display).toBe("none");
+
+	cleanup();
+	expect(domDocument.querySelector(".drag-handle")).toBeNull();
+	expect(domDocument.querySelector(".drop-indicator")).toBeNull();
+	editor.destroy();
+});
+
+test("drag handle hides when the pointer leaves the editor band", () => {
+	const editor = makeEditor(textDoc("a", "b"));
+	const cleanup = registerDragHandle(editor);
+	const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+	mouse(domDocument, "mousemove", 0);
+	expect(handle?.style.display).toBe("block");
+	mouse(domDocument, "mousemove", 50);
+	expect(handle?.style.display).toBe("none");
+	cleanup();
+	editor.destroy();
+});
