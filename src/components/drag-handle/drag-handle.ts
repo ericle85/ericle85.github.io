@@ -59,8 +59,8 @@ function showHandle(state: HandleState, block: HTMLElement | undefined): void {
     }
     const rect = ownRowRect(block);
     const host = block.closest("li")?.parentElement?.getBoundingClientRect();
-    state.handle.style.left = `${(host ?? rect).left - 26}px`;
     state.handle.style.display = "block";
+    state.handle.style.left = `${(host ?? rect).left - state.handle.offsetWidth - 15}px`;
     const style = getComputedStyle(block);
     const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
     const span = Math.min(lineHeight, rect.height || lineHeight);
@@ -102,7 +102,7 @@ function updateIndicator(state: HandleState, slot: number, event: MouseEvent): v
 
 function outsideEditor(rect: DOMRect, event: MouseEvent): boolean {
     return (
-        event.clientX < rect.left - 40 ||
+        event.clientX < rect.left - 60 ||
         event.clientX > rect.right + 40 ||
         event.clientY < rect.top ||
         event.clientY > rect.bottom

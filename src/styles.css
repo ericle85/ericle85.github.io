@@ -63,9 +63,10 @@ body {
 }
 
 .app {
-    max-width: 700px;
+    max-width: 620px;
     margin: 0 auto;
-    padding: 8vh 24px;
+    padding: 8vh 24px 8vh 10px;
+    box-shadow: inset 1px 0 red, inset -1px 0 red;
 }
 
 .breadcrumbs {
@@ -235,9 +236,9 @@ a[data-subpage]:hover {
     position: fixed;
     border: none;
     background: none;
-    padding: 2px 4px;
+    padding: 1.8px 3.6px;
     color: #9b9a97;
-    font-size: 12px;
+    font-size: 14.4px;
     line-height: 1;
     cursor: grab;
     opacity: 0.6;
