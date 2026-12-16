@@ -26,8 +26,8 @@ function registerEditorExtras(editor: Editor | null, editable: boolean): (() => 
     if (!editor || !editable) {
         return null;
     }
-    const stopDrag = registerDragHandle(editor);
-    const stopRect = registerSelectionRect(editor);
+    const { stop: stopRect, grabSelected } = registerSelectionRect(editor);
+    const stopDrag = registerDragHandle(editor, grabSelected);
     return () => {
         stopDrag();
         stopRect();

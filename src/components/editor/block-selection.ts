@@ -136,17 +136,25 @@ function deleteSelected(editor: Editor): boolean {
     return true;
 }
 
-function moveSelected(editor: Editor, indices: number[], slot: number): number[] {
-    const valid = indices.filter((i) => i < editor.state.doc.childCount);
-    if (valid.length === 0) {
-        return [];
+function selectedDropIndex(indices: number[], slot: number): number | null {
+    const insertAt = slot - indices.filter((index) => index < slot).length;
+    if (indices.every((index, rank) => index === insertAt + rank)) {
+        return null;
     }
-    const insertAt = slot - valid.filter((s) => s < slot).length;
+    return insertAt;
+}
+
+function moveSelected(editor: Editor, slot: number): number[] {
+    const indices = selectedIndices(editor);
+    const insertAt = selectedDropIndex(indices, slot);
+    if (insertAt === null) {
+        return indices;
+    }
     editor.commands.command(({ tr, dispatch }) => {
         tr.setMeta("skipTrailingNode", true);
-        const nodes = valid.map((i) => tr.doc.child(i));
-        for (let r = valid.length - 1; r >= 0; r -= 1) {
-            const i = valid[r]!;
+        const nodes = indices.map((i) => tr.doc.child(i));
+        for (let r = indices.length - 1; r >= 0; r -= 1) {
+            const i = indices[r]!;
             const pos = posOfIndex(tr.doc, i);
             tr.delete(pos, pos + tr.doc.child(i).nodeSize);
         }
@@ -155,7 +163,7 @@ function moveSelected(editor: Editor, indices: number[], slot: number): number[]
         dispatch?.(tr);
         return true;
     });
-    return valid.map((_, rank) => insertAt + rank);
+    return indices.map((_, rank) => insertAt + rank);
 }
 
 export {
@@ -167,5 +175,6 @@ export {
     markDragging,
     markSelected,
     moveSelected,
+    selectedDropIndex,
     selectedIndices,
 };

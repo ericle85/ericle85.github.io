@@ -8,7 +8,7 @@ beforeEach(installDomGlobals);
 test("drag from outside highlights intersecting blocks and selects them", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
     mouse({ type: "mousemove", x: 50, y: 30, target: domDocument });
@@ -32,7 +32,7 @@ test("drag from outside highlights intersecting blocks and selects them", () => 
 test("plain click outside does not change the selection or highlight", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     mouse({ type: "mousedown", x: 200, y: 0, target: domDocument.body });
     mouse({ type: "mouseup", x: 200, y: 0, target: domDocument });
@@ -51,7 +51,7 @@ test("plain click outside does not change the selection or highlight", () => {
 test("mousedown outside a block blurs the editor and clears the caret", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     editor.view.dom.focus();
     editor.commands.setTextSelection(2);
@@ -70,7 +70,7 @@ test("mousedown outside a block blurs the editor and clears the caret", () => {
 test("rectangle drag inside the editor cancels ProseMirror's drag selection", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
     const { input } = editor.view as unknown as { input: { mouseDown: unknown } };
 
     mouse({ type: "mousedown", x: 50, y: 10, target: editor.view.dom });
@@ -95,7 +95,7 @@ test("rectangle drag inside the editor cancels ProseMirror's drag selection", ()
 test("ending a rectangle collapses a leftover text selection", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     editor.commands.setTextSelection({
         from: 1,
@@ -116,7 +116,7 @@ test("ending a rectangle collapses a leftover text selection", () => {
 
 test("cleanup removes listeners and overlay", () => {
     const editor = makeEditor();
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     expect(domDocument.body.querySelector(".selection-rect")).not.toBeNull();
 
@@ -130,7 +130,7 @@ test("cleanup removes listeners and overlay", () => {
 test("drag starting inside the editor selects blocks", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     mouse({ type: "mousedown", x: 50, y: 10, target: editor.view.dom });
     mouse({ type: "mousemove", x: 50, y: 40, target: domDocument });

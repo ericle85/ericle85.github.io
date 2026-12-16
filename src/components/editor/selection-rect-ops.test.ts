@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
+import { registerDragHandle } from "../drag-handle/drag-handle";
 import { registerSelectionRect } from "./selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
@@ -8,7 +9,7 @@ beforeEach(installDomGlobals);
 test("Backspace deletes the selected blocks", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     rectSelect(editor, 0, 30);
     pressBackspace();
@@ -22,7 +23,7 @@ test("Backspace deletes the selected blocks", () => {
 test("Backspace without a block selection does not delete", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     pressBackspace();
 
@@ -35,7 +36,7 @@ test("Backspace without a block selection does not delete", () => {
 test("deleting every block leaves a single empty paragraph", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     rectSelect(editor, 0, 70);
     pressBackspace();
@@ -49,17 +50,17 @@ test("deleting every block leaves a single empty paragraph", () => {
 test("dragging selected blocks reorders them and keeps the selection", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     rectSelect(editor, 0, 30);
     const before = [...editor.view.dom.children];
     mouse({ type: "mousedown", x: 50, y: 10, target: before[0] as HTMLElement });
-    mouse({ type: "mousemove", x: 50, y: 50, target: domDocument });
+    mouse({ type: "mousemove", x: 50, y: 55, target: domDocument });
     const dragging = editor.view.dom.querySelectorAll(":scope > .dragging");
 
     expect([...dragging].map((el) => el.textContent)).toEqual(["a", "b"]);
 
-    mouse({ type: "mouseup", x: 50, y: 50, target: domDocument });
+    mouse({ type: "mouseup", x: 50, y: 55, target: domDocument });
 
     const after = [...editor.view.dom.children];
 
@@ -80,7 +81,7 @@ test("dragging selected blocks reorders them and keeps the selection", () => {
 test("dragging selected blocks to the top reorders them", () => {
     const editor = makeEditor();
     fakeRects(editor);
-    const stop = registerSelectionRect(editor);
+    const { stop } = registerSelectionRect(editor);
 
     rectSelect(editor, 25, 55);
     const before = [...editor.view.dom.children];
@@ -98,4 +99,36 @@ test("dragging selected blocks to the top reorders them", () => {
 
     stop();
     editor.destroy();
+});
+
+test("grabbing the handle of a selected block moves the group between other blocks", () => {
+    const editor = makeEditor();
+    editor.commands.insertContentAt(editor.state.doc.content.size, {
+        type: "paragraph",
+        content: [{ type: "text", text: "d" }],
+    });
+    fakeRects(editor);
+    const { stop, grabSelected } = registerSelectionRect(editor);
+    const stopHandle = registerDragHandle(editor, grabSelected);
+
+    try {
+        rectSelect(editor, 0, 30);
+        mouse({ type: "mousemove", x: 50, y: 30, target: domDocument });
+        const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle")!;
+
+        expect(handle.style.display).toBe("block");
+
+        mouse({ type: "mousedown", x: -25, y: 30, target: handle });
+        mouse({ type: "mousemove", x: -25, y: 55, target: domDocument });
+        mouse({ type: "mouseup", x: -25, y: 55, target: domDocument });
+
+        const selected = [...editor.view.dom.querySelectorAll(".selected-block")];
+
+        expect(texts(editor)).toEqual(["c", "a", "b", "d"]);
+        expect(selected.map((el) => el.textContent)).toEqual(["a", "b"]);
+    } finally {
+        stopHandle();
+        stop();
+        editor.destroy();
+    }
 });

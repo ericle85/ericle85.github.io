@@ -195,13 +195,15 @@ async function rectSelectAction({ browser }: PerformContext): Promise<void> {
 
 async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
     const pts = (await browser.eval(dragSelectedScript)) as { x: number; y: number; targetY: number };
-    await browser.mouseDown(pts.x, pts.y);
-    await browser.hover(pts.x, pts.targetY);
+    await browser.hover(pts.x, pts.y);
+    const handle = await center(browser, ".drag-handle");
+    await browser.mouseDown(handle.x, handle.y);
+    await browser.hover(handle.x, pts.targetY);
     try {
         assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), true);
         assert.equal(await browser.eval('document.querySelectorAll(".tiptap > .selected-block.dragging").length'), 3);
     } finally {
-        await browser.mouseUp(pts.x, pts.targetY);
+        await browser.mouseUp(handle.x, pts.targetY);
     }
     assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), false);
     assert.equal(await browser.eval(anyVisibleScript(".tiptap > .dragging")), false);
