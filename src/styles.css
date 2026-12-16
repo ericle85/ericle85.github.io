@@ -168,8 +168,32 @@ h1.page-title:empty::before {
 
 .ProseMirror ul,
 .ProseMirror ol {
-    padding-left: 1.4em;
+    padding-left: 0;
     margin: 0.5em 0;
+    list-style: none;
+}
+
+.ProseMirror li {
+    position: relative;
+    padding-left: 1.4em;
+}
+
+.ProseMirror li::before {
+    content: "\2022";
+    position: absolute;
+    left: 0;
+}
+
+.ProseMirror ol {
+    counter-reset: list-item;
+}
+
+.ProseMirror ol > li {
+    counter-increment: list-item;
+}
+
+.ProseMirror ol > li::before {
+    content: counter(list-item) ".";
 }
 
 .ProseMirror blockquote {
