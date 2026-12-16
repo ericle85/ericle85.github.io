@@ -248,4 +248,5 @@ export {
     removeRows,
     selectedRows,
     selectionRows,
+    wrapRows,
 };

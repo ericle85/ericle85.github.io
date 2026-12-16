@@ -17,6 +17,7 @@ interface KeyDefinition {
     keyCode: number;
     text?: string;
     modifiers?: number;
+    commands?: string[];
 }
 
 const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
@@ -34,6 +35,8 @@ const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
     Tab: { key: "Tab", code: "Tab", keyCode: 9 },
     "Shift-Tab": { key: "Tab", code: "Tab", keyCode: 9, modifiers: 8 },
     "Meta-a": { key: "a", code: "KeyA", keyCode: 65, modifiers: 4 },
+    "Meta-c": { key: "c", code: "KeyC", keyCode: 67, modifiers: 4, commands: ["copy"] },
+    "Meta-v": { key: "v", code: "KeyV", keyCode: 86, modifiers: 4, commands: ["paste"] },
 };
 
 interface Browser {
@@ -108,7 +111,7 @@ function keyBase(definition: KeyDefinition): Record<string, unknown> {
 }
 
 function keyDownParams(definition: KeyDefinition): Record<string, unknown> {
-    return { type: "keyDown", ...keyBase(definition), text: definition.text };
+    return { type: "keyDown", ...keyBase(definition), text: definition.text, commands: definition.commands };
 }
 
 function keyUpParams(definition: KeyDefinition): Record<string, unknown> {

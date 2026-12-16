@@ -4,6 +4,7 @@ import { type ReactElement, type RefObject, useEffect, useRef } from "react";
 import { baseExtensions } from "../../lib/extensions";
 import { GhostText } from "../blocks/ghost-text";
 import { registerDragHandle } from "../drag-handle/drag-handle";
+import { registerBlockClipboard } from "./block-clipboard";
 import { registerSelectionRect } from "./selection-rect";
 import { registerSlashMenu } from "../slash-menu/slash-menu";
 
@@ -28,7 +29,9 @@ function registerEditorExtras(editor: Editor | null, editable: boolean): (() => 
     }
     const { stop: stopRect, grabSelected } = registerSelectionRect(editor);
     const stopDrag = registerDragHandle(editor, grabSelected);
+    const stopClipboard = registerBlockClipboard(editor);
     return () => {
+        stopClipboard();
         stopDrag();
         stopRect();
     };
