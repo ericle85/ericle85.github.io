@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { registerSelectionRect } from "./selection-rect";
-import { fakeRects, makeEditor, mouse } from "./selection-rect-test-helpers";
+import { fakeRects, makeEditor, mouse, rectSelect } from "./selection-rect-test-helpers";
 import { domDocument, domWindow, installDomGlobals } from "./editor-test-setup";
 
 beforeEach(installDomGlobals);
@@ -143,6 +143,45 @@ test("drag starting inside the editor selects blocks", () => {
     expect((children[2] as HTMLElement).classList.contains("selected-block")).toBe(false);
     expect(editor.state.selection.empty).toBe(true);
 
+    stop();
+    editor.destroy();
+});
+
+function pressSelectAll(target: HTMLElement): boolean {
+    const event = new KeyboardEvent("keydown", { key: "a", metaKey: true, bubbles: true, cancelable: true });
+    return target.dispatchEvent(event);
+}
+
+test("Command+A replaces the editor's text highlight with a block selection", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    editor.view.dom.focus();
+    editor.commands.setTextSelection({ from: 1, to: 5 });
+    const allowedDefault = pressSelectAll(editor.view.dom);
+    const selected = editor.view.dom.querySelectorAll(":scope > .selected-block");
+
+    expect(allowedDefault).toBe(false);
+    expect(editor.state.selection.empty).toBe(true);
+    expect(Array.from(selected, (block) => block.textContent)).toEqual(["a", "b", "c"]);
+
+    stop();
+    editor.destroy();
+});
+
+test("Command+A extends a rectangle selection but leaves an outside input alone", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    const input = domDocument.createElement("input");
+    domDocument.body.append(input);
+    fakeRects(editor);
+    rectSelect(editor, 0, 30);
+
+    expect(pressSelectAll(input)).toBe(true);
+    expect(editor.view.dom.querySelectorAll(":scope > .selected-block")).toHaveLength(2);
+    expect(pressSelectAll(domDocument.body)).toBe(false);
+    expect(editor.view.dom.querySelectorAll(":scope > .selected-block")).toHaveLength(3);
+
+    input.remove();
     stop();
     editor.destroy();
 });

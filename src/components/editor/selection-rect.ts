@@ -4,7 +4,7 @@ import {
     blockEls,
     clearDragging,
     clearSelection,
-    deleteSelected,
+    handleBlockSelectionKey,
     markDragging,
     markSelected,
     moveSelected,
@@ -252,14 +252,6 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     beginRectDrag(ctx, event, null);
 }
 
-function onKeyDown(ctx: RectContext, event: KeyboardEvent): void {
-    if ((event.key !== "Backspace" && event.key !== "Delete") || !deleteSelected(ctx.editor)) {
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-}
-
 function registerSelectionRect(editor: Editor): SelectionRectControls {
     const rect = createOverlay("selection-rect");
     const indicator = createOverlay("drop-indicator");
@@ -273,7 +265,7 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         onUp: (event) => onMouseUp(ctx, event as MouseEvent),
         onDown: (event) => onMouseDown(ctx, event as MouseEvent),
         onBlockDrag: (event) => onBlockDragDown(ctx, event as MouseEvent),
-        onKey: (event) => onKeyDown(ctx, event as KeyboardEvent),
+        onKey: (event) => handleBlockSelectionKey(editor, event as KeyboardEvent),
     };
     document.addEventListener("mousedown", ctx.onBlockDrag, true);
     document.addEventListener("mousedown", ctx.onDown);

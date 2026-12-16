@@ -79,6 +79,22 @@
                 },
                 "child": { "title": "Untitled", "blocks": ["P:"] }
             }
+        },
+        {
+            "s": {
+                "op": "selectAllBlocks",
+                "arg": "",
+                "route": "home",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["", "Gap", "OneTwo", ""],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": { "title": "Untitled", "blocks": ["P:"] }
+            }
         }
     ]
 }

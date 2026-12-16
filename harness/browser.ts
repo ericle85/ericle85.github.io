@@ -16,7 +16,7 @@ interface KeyDefinition {
     code: string;
     keyCode: number;
     text?: string;
-    shift?: boolean;
+    modifiers?: number;
 }
 
 const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
@@ -30,7 +30,8 @@ const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
     ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
     ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
     Tab: { key: "Tab", code: "Tab", keyCode: 9 },
-    "Shift-Tab": { key: "Tab", code: "Tab", keyCode: 9, shift: true },
+    "Shift-Tab": { key: "Tab", code: "Tab", keyCode: 9, modifiers: 8 },
+    "Meta-a": { key: "a", code: "KeyA", keyCode: 65, modifiers: 4 },
 };
 
 interface Browser {
@@ -95,16 +96,13 @@ async function clickAt(ctx: CdpCtx, target: ClickTarget): Promise<void> {
 }
 
 function keyBase(definition: KeyDefinition): Record<string, unknown> {
-    const base: Record<string, unknown> = {
+    return {
         key: definition.key,
         code: definition.code,
         windowsVirtualKeyCode: definition.keyCode,
         nativeVirtualKeyCode: definition.keyCode,
+        modifiers: definition.modifiers ?? 0,
     };
-    if (definition.shift) {
-        base.modifiers = 8;
-    }
-    return base;
 }
 
 function keyDownParams(definition: KeyDefinition): Record<string, unknown> {

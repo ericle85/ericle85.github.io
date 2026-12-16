@@ -216,6 +216,13 @@ async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
     assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), false);
 }
 
+async function selectAllBlocksAction({ browser }: PerformContext): Promise<void> {
+    await browser.click("body", 0.95, 0.5);
+    assert.equal(await browser.eval("document.activeElement === document.body"), true);
+    await browser.press("Meta-a");
+    assert.equal(await browser.eval("getSelection().toString()"), "");
+}
+
 type OpAction = (ctx: PerformContext) => Promise<void>;
 
 const opActions: Record<string, OpAction> = {
@@ -265,6 +272,7 @@ const opActions: Record<string, OpAction> = {
     indent: ({ browser }) => pressAt(browser, `${list} > li:nth-child(2) > p`, "Tab"),
     outdent: ({ browser }) => pressAt(browser, `${list} li li > p`, "Shift-Tab"),
     rectSelect: rectSelectAction,
+    selectAllBlocks: selectAllBlocksAction,
     dragSelected: dragSelectedAction,
     deleteSelected: ({ browser }) => browser.press("Backspace"),
 };
