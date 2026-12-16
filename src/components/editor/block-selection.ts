@@ -103,6 +103,22 @@ function setBlockIndices(editor: Editor, key: PluginKey<Set<number>>, indices: n
     });
 }
 
+function hidePointer(editor: Editor): void {
+    const doc = editor.view.dom.ownerDocument;
+    const root = doc.documentElement;
+    root.classList.add("hide-cursor");
+    doc.addEventListener("mousemove", () => root.classList.remove("hide-cursor"), { once: true, capture: true });
+}
+
+function clearCaret(editor: Editor): void {
+    const { selection } = editor.state;
+    if (!selection.empty) {
+        editor.commands.setTextSelection(selection.from);
+    }
+    editor.view.dom.blur();
+    editor.view.dom.ownerDocument.getSelection()?.removeAllRanges();
+}
+
 function markSelected(editor: Editor, indices: number[]): void {
     const rows = selectionRows(editor.state.doc);
     const next = selectedRows(rows, indices).map((row) => rows.indexOf(row));
@@ -213,10 +229,12 @@ function moveSelected(editor: Editor, indices: number[], drop: SelectionDrop): n
 export {
     BlockSelection,
     blockEls,
+    clearCaret,
     clearDragging,
     clearSelection,
     deleteSelected,
     dragIndices,
+    hidePointer,
     markDragging,
     markSelected,
     moveSelected,

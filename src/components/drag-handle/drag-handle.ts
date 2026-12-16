@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { moveSelected, nestedDropFor, selectedDropIndex, type SelectionDrop } from "../editor/block-selection";
+import { clearCaret, hidePointer, markSelected, moveSelected, nestedDropFor, selectedDropIndex, type SelectionDrop } from "../editor/block-selection";
 import { showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
 import { ownRowRect, selectionRows } from "../editor/selection-rows";
 import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
@@ -204,7 +204,15 @@ function handleDocMouseUp(state: HandleState, event: MouseEvent): void {
     const special = specialDrop(state, event);
     const index = sourceIndex(state);
     resetDrag(state, us[from]);
-    if (dragMoved && index >= 0 && (special.copy || special.nested)) {
+    if (index >= 0 && !dragMoved) {
+        clearCaret(state.editor);
+        hidePointer(state.editor);
+        markSelected(state.editor, [index]);
+    }
+    if (!dragMoved) {
+        return;
+    }
+    if (index >= 0 && (special.copy || special.nested)) {
         moveSelected(state.editor, [index], special);
         return;
     }

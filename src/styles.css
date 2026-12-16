@@ -76,7 +76,6 @@ body {
     top: 0;
     bottom: 0;
     width: 1px;
-    background: red;
     pointer-events: none;
 }
 
@@ -284,7 +283,7 @@ a[data-subpage]:hover {
     position: fixed;
     border: none;
     background: none;
-    padding: 1.8px 3.6px;
+    padding: 1.8px 1.6px;
     color: #9b9a97;
     font-size: 14.4px;
     line-height: 1;
@@ -293,8 +292,16 @@ a[data-subpage]:hover {
     z-index: 50;
 }
 
+.hide-cursor,
+.hide-cursor * {
+    cursor: none !important;
+}
+
 .drag-handle:hover {
     opacity: 1;
+    background: #f1f0ef;
+    border-radius: 4px;
+    border-color: #ffffff00;
 }
 
 .drop-indicator {

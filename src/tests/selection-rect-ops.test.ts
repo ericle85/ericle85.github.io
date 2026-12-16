@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { registerDragHandle } from "../components/drag-handle/drag-handle";
-import { blockEls, dragIndices, markSelected, moveSelected } from "../components/editor/block-selection";
+import { blockEls, dragIndices, markSelected, moveSelected, selectedIndices } from "../components/editor/block-selection";
 import { selectionRows } from "../components/editor/selection-rows";
 import { registerSelectionRect } from "../components/editor/selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";
@@ -65,6 +65,47 @@ test("clicking a selected block clears the selection and places the cursor in it
 
     stop();
     editor.destroy();
+});
+
+test("clicking the drag handle selects the block", () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const stopHandle = registerDragHandle(editor);
+
+    try {
+        mouse({ type: "mousemove", x: 50, y: 10, target: domDocument });
+        const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle")!;
+        mouse({ type: "mousedown", x: -25, y: 10, target: handle });
+        mouse({ type: "mouseup", x: -25, y: 10, target: domDocument });
+
+        expect(selectedIndices(editor)).toEqual([0]);
+        expect(editor.view.dom.querySelectorAll(".selected-block").length).toBe(1);
+        expect(editor.view.dom.querySelector(".selected-block")?.textContent).toBe("a");
+    } finally {
+        stopHandle();
+        editor.destroy();
+    }
+});
+
+test("clicking the drag handle of selected blocks keeps the selection", () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const { stop, grabSelected } = registerSelectionRect(editor);
+    const stopHandle = registerDragHandle(editor, grabSelected);
+
+    try {
+        rectSelect(editor, 0, 30);
+        mouse({ type: "mousemove", x: 50, y: 30, target: domDocument });
+        const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle")!;
+        mouse({ type: "mousedown", x: -25, y: 30, target: handle });
+        mouse({ type: "mouseup", x: -25, y: 30, target: domDocument });
+
+        expect(selectedIndices(editor)).toEqual([0, 1]);
+    } finally {
+        stopHandle();
+        stop();
+        editor.destroy();
+    }
 });
 
 test("dragging selected blocks reorders them and keeps the selection", () => {

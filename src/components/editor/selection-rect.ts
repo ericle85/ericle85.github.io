@@ -6,9 +6,11 @@ import { collectElements } from "../drag-handle/drag-handle-drop";
 import { createDragScroll, type DragScroll } from "../drag-handle/drag-scroll";
 import {
     blockEls,
+    clearCaret,
     clearDragging,
     clearSelection,
     dragIndices,
+    hidePointer,
     markDragging,
     markSelected,
     moveSelected,
@@ -26,6 +28,7 @@ interface DragState {
     dragging: boolean;
     moved: boolean;
     belowLast: boolean;
+    fromHandle: boolean;
     before: number[];
     blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; row: number; doc: PMNode } | null;
 }
@@ -149,7 +152,12 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
     }
-    if (!state.moved && blockDrag) {
+    if (!state.moved && blockDrag && state.fromHandle) {
+        clearCaret(ctx.editor);
+        hidePointer(ctx.editor);
+        markSelected(ctx.editor, blockDrag.indices);
+    }
+    if (!state.moved && blockDrag && !state.fromHandle) {
         ctx.input.clickBlock(event, blockDrag.row);
     }
     if (state.moved && blockDrag) {
@@ -183,6 +191,7 @@ function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState
         dragging: true,
         moved: false,
         belowLast: false,
+        fromHandle: Boolean((event.target as HTMLElement | null)?.closest(".drag-handle")),
         blockDrag,
     });
     state.before = selectedIndices(ctx.editor);
@@ -280,6 +289,7 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         dragging: false,
         moved: false,
         belowLast: false,
+        fromHandle: false,
         blockDrag: null,
         before: [],
     };
