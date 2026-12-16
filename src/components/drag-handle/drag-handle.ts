@@ -63,7 +63,8 @@ function showHandle(state: HandleState, block: HTMLElement | undefined): void {
     state.handle.style.display = "block";
     const style = getComputedStyle(block);
     const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
-    state.handle.style.top = `${rect.top + (lineHeight - state.handle.offsetHeight) / 2}px`;
+    const span = Math.min(lineHeight, rect.height || lineHeight);
+    state.handle.style.top = `${rect.top + (span - state.handle.offsetHeight) / 2}px`;
     state.hovered = block;
 }
 

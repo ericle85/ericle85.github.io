@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { headingText, keydown } from "../editor/editor-test-helpers";
+import { headingText, keydown, paraText } from "../editor/editor-test-helpers";
 import { registerDragHandle } from "./drag-handle";
 import { domDocument, domWindow, installDomGlobals } from "../editor/editor-test-setup";
 import {
@@ -12,6 +12,7 @@ import {
     moveDoc,
     pressHandle,
     requireBlock,
+    setRectBox,
     textDoc,
     texts,
 } from "./drag-handle-test-helpers";
@@ -150,6 +151,26 @@ test("drag ghost lifts the block pixel-identically and keeps the grab offset", (
 
         expect(ghost?.style.left).toBe("200px");
         expect(ghost?.style.top).toBe("150px");
+    } finally {
+        cleanup?.();
+        editor.destroy();
+    }
+});
+
+test("drag handle centers on short blocks like the divider instead of the line height", () => {
+    const editor = makeDragEditor(docOf(paraText("a"), { type: "horizontalRule" }));
+    let cleanup: (() => void) | null = null;
+    try {
+        cleanup = registerDragHandle(editor);
+        const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+        setRectBox(editor.view.dom, { top: 0, bottom: 1000 });
+        applyRects([...editor.view.dom.children], [{ top: 0, bottom: 40 }, { top: 100, bottom: 101 }]);
+
+        mouse(editor.view.dom, "mousemove", 100);
+
+        expect(handle?.style.display).toBe("block");
+        const center = Number.parseFloat(handle?.style.top ?? "") + (handle?.offsetHeight ?? 0) / 2;
+        expect(Math.abs(center - 100.5)).toBeLessThanOrEqual(1);
     } finally {
         cleanup?.();
         editor.destroy();
