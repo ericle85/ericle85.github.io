@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { bulletList, docJson, orderedItem, orderedList, paraText } from "../editor/editor-test-helpers";
-import { splitListAt } from "./drag-handle-moves";
+import { bulletList, docJson, orderedItem, orderedList, paraText } from "./editor-test-helpers";
+import { splitListAt } from "../components/drag-handle/drag-handle-moves";
 import { docOf, itemPos, itemTexts, makeDragEditor, types } from "./drag-handle-test-helpers";
 
 function abcList(): object {

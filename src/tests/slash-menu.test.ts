@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { filterSlashItems, slashItems } from "./slash-menu";
+import { filterSlashItems, slashItems } from "../components/slash-menu/slash-menu";
 
 test("filterSlashItems filters by title, case-insensitive", () => {
     const items = slashItems("home");

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { registerSelectionRect } from "./selection-rect";
+import { registerSelectionRect } from "../components/editor/selection-rect";
 import { fakeRects, makeEditor, mouse, texts } from "./selection-rect-test-helpers";
 import { installDomGlobals } from "./editor-test-setup";
 
@@ -64,10 +64,7 @@ test("dragging below the last block does a rectangle select without appending a 
 test("clicking below an already empty last paragraph focuses it without adding another", () => {
     const editor = makeEditor({
         type: "doc",
-        content: [
-            { type: "paragraph", content: [{ type: "text", text: "a" }] },
-            { type: "paragraph" },
-        ],
+        content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }, { type: "paragraph" }],
     });
     const { stop } = registerSelectionRect(editor);
 

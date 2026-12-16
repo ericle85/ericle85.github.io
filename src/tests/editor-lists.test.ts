@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { NodeSelection } from "@tiptap/pm/state";
-import { slashItems } from "../slash-menu/slash-menu-items";
+import { slashItems } from "../components/slash-menu/slash-menu-items";
 import {
     blockPosition,
     bulletList,

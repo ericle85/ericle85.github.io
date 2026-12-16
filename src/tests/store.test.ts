@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type * as storeModule from "./store";
+import type * as storeModule from "../lib/store";
 
 type Store = typeof storeModule;
 
@@ -17,7 +17,7 @@ function mockFetch(routes: Record<string, unknown>): void {
 }
 
 async function freshStore(): Promise<Store> {
-    return (await import(`./store.ts?test=${Math.random()}`)) as Store;
+    return (await import(`../lib/store.ts?test=${Math.random()}`)) as Store;
 }
 
 afterEach(() => {

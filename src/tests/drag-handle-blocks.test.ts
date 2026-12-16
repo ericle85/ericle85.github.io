@@ -8,8 +8,8 @@ import {
     orderedList,
     para,
     paraText,
-} from "../editor/editor-test-helpers";
-import { moveBlock, moveBlockMergingLists } from "./drag-handle-moves";
+} from "./editor-test-helpers";
+import { moveBlock, moveBlockMergingLists } from "../components/drag-handle/drag-handle-moves";
 import { docOf, itemTexts, makeDragEditor, textDoc, texts, types } from "./drag-handle-test-helpers";
 
 test("moveBlock moves a block down and up", () => {

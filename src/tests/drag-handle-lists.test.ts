@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { bulletList, docJson, listItem, orderedItem, orderedList, paraText } from "../editor/editor-test-helpers";
-import { moveListItem, moveListItemToNewList } from "./drag-handle-moves";
+import { bulletList, docJson, listItem, orderedItem, orderedList, paraText } from "./editor-test-helpers";
+import { moveListItem, moveListItemToNewList } from "../components/drag-handle/drag-handle-moves";
 import {
     bulletListDoc,
     docOf,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { breadcrumbTrail } from "./nav";
-import { slugFromPathname } from "./router";
+import { breadcrumbTrail } from "../lib/nav";
+import { slugFromPathname } from "../lib/router";
 
 test("slugFromPathname maps paths to slugs", () => {
     expect(slugFromPathname("/")).toBe("home");

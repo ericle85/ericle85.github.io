@@ -1,11 +1,11 @@
 import { sleep } from "bun";
 import { expect, test } from "bun:test";
 import { TextSelection } from "@tiptap/pm/state";
-import { Block } from "../blocks/block";
-import { getDoc, getTitle } from "../../lib/store";
-import { insertBlockAtTop } from "../../lib/editor";
-import { isSlashMenuOpen, registerSlashMenu } from "../slash-menu/slash-menu";
-import { slashItems } from "../slash-menu/slash-menu-items";
+import { Block } from "../components/blocks/block";
+import { getDoc, getTitle } from "../lib/store";
+import { insertBlockAtTop } from "../lib/editor";
+import { isSlashMenuOpen, registerSlashMenu } from "../components/slash-menu/slash-menu";
+import { slashItems } from "../components/slash-menu/slash-menu-items";
 import {
     bulletList,
     docJson,

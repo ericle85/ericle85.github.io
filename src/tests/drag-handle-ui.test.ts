@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { headingText, keydown, paraText } from "../editor/editor-test-helpers";
-import { registerDragHandle } from "./drag-handle";
-import { domDocument, domWindow, installDomGlobals } from "../editor/editor-test-setup";
+import { headingText, keydown, paraText } from "./editor-test-helpers";
+import { registerDragHandle } from "../components/drag-handle/drag-handle";
+import { domDocument, domWindow, installDomGlobals } from "./editor-test-setup";
 import {
     applyRects,
     blockEl,
@@ -105,7 +105,7 @@ test("drag handle hides when the user starts typing or presses an arrow key", ()
 
 test("drag ghost renders the block with no margins so it sits exactly at the cursor", () => {
     const style = domDocument.createElement("style");
-    style.textContent = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
+    style.textContent = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     style.textContent += "\n.ProseMirror { position: relative; }";
     domDocument.head.append(style);
 
