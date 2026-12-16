@@ -36,7 +36,7 @@ function insertBlockBelowCurrent(editor: Editor, node: ProseMirrorNode): void {
     } else {
         const afterPos = pos + node.nodeSize;
         tr.insert(afterPos, state.schema.nodes.paragraph!.create());
-        tr.setSelection(TextSelection.create(tr.doc, afterPos + 1));
+        tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1), 1));
     }
     editor.view.dispatch(tr);
 }
@@ -105,7 +105,13 @@ function textItem(): SlashItem {
     return {
         id: "text",
         title: "Text",
-        action: (editor) => editor.chain().focus().setParagraph().run(),
+        action: (editor) => {
+            if (isCurrentTextblockEmpty(editor)) {
+                editor.chain().focus().setParagraph().run();
+                return;
+            }
+            insertBlockBelowCurrent(editor, editor.state.schema.nodes.paragraph!.create());
+        },
     };
 }
 
@@ -123,11 +129,25 @@ function headingItem(level: 1 | 2 | 3): SlashItem {
     };
 }
 
+function insertListBelowCurrent(editor: Editor, listName: "bulletList" | "orderedList"): void {
+    const { schema } = editor.state;
+    const list = schema.nodes[listName]!.create(null, [
+        schema.nodes.listItem!.create(null, [schema.nodes.paragraph!.create()]),
+    ]);
+    insertBlockBelowCurrent(editor, list);
+}
+
 function bulletListItem(): SlashItem {
     return {
         id: "bulletList",
         title: "Bullet List",
-        action: (editor) => editor.chain().focus().toggleBulletList().run(),
+        action: (editor) => {
+            if (isCurrentTextblockEmpty(editor)) {
+                editor.chain().focus().toggleBulletList().run();
+                return;
+            }
+            insertListBelowCurrent(editor, "bulletList");
+        },
     };
 }
 
@@ -135,7 +155,13 @@ function numberedListItem(): SlashItem {
     return {
         id: "numberedList",
         title: "Numbered List",
-        action: (editor) => editor.chain().focus().toggleOrderedList().run(),
+        action: (editor) => {
+            if (isCurrentTextblockEmpty(editor)) {
+                editor.chain().focus().toggleOrderedList().run();
+                return;
+            }
+            insertListBelowCurrent(editor, "orderedList");
+        },
     };
 }
 

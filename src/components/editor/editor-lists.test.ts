@@ -196,3 +196,79 @@ test("divider in the middle of a numbered list splits the list", () => {
 
     editor.destroy();
 });
+
+test("text slash action mid-paragraph inserts a new paragraph below with the caret in it", () => {
+    const editor = makeEditor({ type: "doc", content: [paraText("hello")] });
+    editor.commands.setTextSelection(4);
+    slashItems("home")
+        .find((item) => item.id === "text")
+        ?.action(editor);
+    const content = docJson(editor).content ?? [];
+
+    expect(content).toHaveLength(2);
+    expect(content[0]?.content?.[0]?.text).toBe("hello");
+    expect(content[1]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.depth).toBe(1);
+    expect(editor.state.selection.$from.index(0)).toBe(1);
+
+    editor.destroy();
+});
+
+test("bullet list slash action mid-paragraph inserts a new list below with the caret in it", () => {
+    const editor = makeEditor({ type: "doc", content: [paraText("hello")] });
+    editor.commands.setTextSelection(4);
+    slashItems("home")
+        .find((item) => item.id === "bulletList")
+        ?.action(editor);
+    const content = docJson(editor).content ?? [];
+
+    expect(content).toHaveLength(3);
+    expect(content[0]?.content?.[0]?.text).toBe("hello");
+    expect(content[1]?.type).toBe("bulletList");
+    expect(content[1]?.content?.[0]?.content?.[0]?.type).toBe("paragraph");
+    expect(content[2]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
+    expect(editor.state.selection.$from.node(-2).type.name).toBe("bulletList");
+
+    editor.destroy();
+});
+
+test("numbered list slash action mid-paragraph inserts a new list below with the caret in it", () => {
+    const editor = makeEditor({ type: "doc", content: [paraText("hello")] });
+    editor.commands.setTextSelection(4);
+    slashItems("home")
+        .find((item) => item.id === "numberedList")
+        ?.action(editor);
+    const content = docJson(editor).content ?? [];
+
+    expect(content).toHaveLength(3);
+    expect(content[0]?.content?.[0]?.text).toBe("hello");
+    expect(content[1]?.type).toBe("orderedList");
+    expect(content[1]?.content?.[0]?.content?.[0]?.type).toBe("paragraph");
+    expect(content[2]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.node(-2).type.name).toBe("orderedList");
+
+    editor.destroy();
+});
+
+test("text, bullet and numbered slash actions convert an empty paragraph in place", () => {
+    for (const [id, expected] of [
+        ["text", "paragraph"],
+        ["bulletList", "bulletList"],
+        ["numberedList", "orderedList"],
+    ] as const) {
+        const editor = makeEditor();
+        slashItems("home")
+            .find((item) => item.id === id)
+            ?.action(editor);
+        const content = docJson(editor).content ?? [];
+
+        expect(content[0]?.type).toBe(expected);
+        expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+
+        editor.destroy();
+    }
+});
