@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { isListType } from "../blocks/list";
 import { addPage } from "../../lib/store";
 
 interface SlashItem {
@@ -8,11 +9,6 @@ interface SlashItem {
     title: string;
     hint?: string;
     action: (editor: Editor) => void;
-}
-
-interface SubpageTarget {
-    slug: string;
-    pos: number;
 }
 
 function filterSlashItems(items: SlashItem[], query: string): SlashItem[] {
@@ -42,6 +38,11 @@ function insertBlockBelowCurrent(editor: Editor, node: ProseMirrorNode): void {
     editor.view.dispatch(tr);
 }
 
+interface SubpageTarget {
+    slug: string;
+    pos: number;
+}
+
 interface ListSplitContext {
     listDepth: number;
     itemDepth: number;
@@ -53,8 +54,7 @@ function findListSplitContext($from: ResolvedPos): ListSplitContext | null {
         return null;
     }
     const listDepth = itemDepth - 1;
-    const { name: listName } = $from.node(listDepth).type;
-    if (listName !== "bulletList" && listName !== "orderedList") {
+    if (!isListType($from.node(listDepth).type.name)) {
         return null;
     }
     return { listDepth, itemDepth };
@@ -233,19 +233,9 @@ function findSubpagePos(editor: Editor, slug: string): number {
     return target.pos;
 }
 
-function listItemDepthOrMinus($after: ResolvedPos, depth: number): number {
-    if ($after.node(depth).type.name === "listItem") {
-        return depth;
-    }
-    return -1;
-}
-
 function listItemDepthAt($after: ResolvedPos): number {
-    let liDepth = -1;
-    for (let { depth } = $after; depth > 0 && liDepth === -1; depth -= 1) {
-        liDepth = listItemDepthOrMinus($after, depth);
-    }
-    return liDepth;
+    const depths = Array.from({ length: $after.depth }, (_, index) => $after.depth - index);
+    return depths.find((depth) => $after.node(depth).type.name === "listItem") ?? -1;
 }
 
 function subpageAction(editor: Editor, currentSlug: string): void {

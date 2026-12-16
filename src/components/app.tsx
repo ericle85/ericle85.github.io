@@ -27,9 +27,8 @@ interface PageSetters {
     setNotFound: (found: boolean) => void;
 }
 
-interface EditButtonProps {
-    editing: boolean;
-    onToggle: () => void;
+interface LoadState {
+    cancelled: boolean;
 }
 
 interface BodyOptions {
@@ -45,7 +44,7 @@ interface BodyOptions {
 
 async function fetchPage(slug: string): Promise<PageState | null> {
     await ensureLoaded();
-    let doc = getDoc(slug);
+    const doc = getDoc(slug);
     if (doc) {
         return { slug, doc };
     }
@@ -53,19 +52,11 @@ async function fetchPage(slug: string): Promise<PageState | null> {
     if (!found) {
         return null;
     }
-    doc = getDoc(slug);
-    if (!doc) {
+    const loaded = getDoc(slug);
+    if (!loaded) {
         return null;
     }
-    return { slug, doc };
-}
-
-interface LoadState {
-    cancelled: boolean;
-}
-
-function cancelLoad(state: LoadState) {
-    state.cancelled = true;
+    return { slug, doc: loaded };
 }
 
 function applyLoadedPage(result: PageState | null, state: LoadState, setters: PageSetters) {
@@ -164,7 +155,7 @@ function attachKeydownHandler(
     };
 }
 
-function editLabel(editing: boolean): string {
+function editButtonLabel(editing: boolean): string {
     if (editing) {
         return "✓";
     }
@@ -178,17 +169,12 @@ function editAriaLabel(editing: boolean): string {
     return "edit page";
 }
 
-function editButtonProps(editing: boolean, onToggle: () => void) {
-    return {
-        className: "edit-btn",
-        type: "button" as const,
-        onClick: onToggle,
-        "aria-label": editAriaLabel(editing),
-    };
-}
-
-function EditButton({ editing, onToggle }: EditButtonProps): ReactElement {
-    return <button {...editButtonProps(editing, onToggle)}>{editLabel(editing)}</button>;
+function EditButton({ editing, onToggle }: { editing: boolean; onToggle: () => void }): ReactElement {
+    return (
+        <button className="edit-btn" type="button" onClick={onToggle} aria-label={editAriaLabel(editing)}>
+            {editButtonLabel(editing)}
+        </button>
+    );
 }
 
 function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
@@ -196,26 +182,12 @@ function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
     navigate("home");
 }
 
-function notFoundLinkProps() {
-    return { key: "home", href: "/", onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => notFoundNavigate(event) };
-}
-
 function NotFound(): ReactElement {
-    return <p>{["Page not found. ", <a {...notFoundLinkProps()}>Back home</a>]}</p>;
-}
-
-function titleProps(options: BodyOptions) {
-    return { title: options.title, slug: options.slug, editing: options.editing, editorRef: options.editorRef };
-}
-
-function pageEditorProps(options: BodyOptions, doc: JSONContent) {
-    return {
-        slug: options.slug,
-        doc,
-        editable: options.editing,
-        editorRef: options.editorRef,
-        onDocChange: options.onDocChange,
-    };
+    return (
+        <p>
+            Page not found. <a href="/" onClick={notFoundNavigate}>Back home</a>
+        </p>
+    );
 }
 
 function bodyItems(options: BodyOptions): ReactElement[] {
@@ -227,8 +199,21 @@ function bodyItems(options: BodyOptions): ReactElement[] {
         return [];
     }
     return [
-        <PageTitleDisplay key="title" {...titleProps(options)} />,
-        <PageEditor key="editor" {...pageEditorProps(options, page.doc)} />,
+        <PageTitleDisplay
+            key="title"
+            title={options.title}
+            slug={options.slug}
+            editing={options.editing}
+            editorRef={options.editorRef}
+        />,
+        <PageEditor
+            key="editor"
+            slug={options.slug}
+            doc={page.doc}
+            editable={options.editing}
+            editorRef={options.editorRef}
+            onDocChange={options.onDocChange}
+        />,
     ];
 }
 
@@ -243,9 +228,11 @@ export default function App(): ReactElement {
     useEffect(() => {
         setEditing(false);
         setNotFound(false);
-        const state = { cancelled: false };
+        const state: LoadState = { cancelled: false };
         loadAndApply(slug, state, { setPage, setNotFound });
-        return () => cancelLoad(state);
+        return () => {
+            state.cancelled = true;
+        };
     }, [slug]);
 
     useEffect(() => {
@@ -266,9 +253,13 @@ export default function App(): ReactElement {
     const ready = page?.slug === slug;
     const trail = breadcrumbTrail(manifest, slug);
     const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
-    const toolbar = <EditButton key="edit" editing={editing} onToggle={() => setEditing(!editing)} />;
-    const crumbs = <Breadcrumbs key="crumbs" trail={trail} slug={slug} />;
     const body = bodyItems({ notFound, ready, page, slug, title, editing, editorRef, onDocChange: handleDocChange });
 
-    return <div className="app">{[toolbar, crumbs, ...body]}</div>;
+    return (
+        <div className="app">
+            <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
+            <Breadcrumbs trail={trail} slug={slug} />
+            {body}
+        </div>
+    );
 }

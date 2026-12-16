@@ -34,10 +34,6 @@ function registerEditorExtras(editor: Editor | null, editable: boolean): (() => 
     };
 }
 
-function clearEditorRef(editorRef: RefObject<Editor | null>) {
-    editorRef.current = null;
-}
-
 function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorProps): ReactElement {
     const options: UseEditorOptions = {
         extensions: extensionsFor(editable),
@@ -58,7 +54,9 @@ function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorP
 
     useEffect(() => {
         editorRef.current = editor;
-        return () => clearEditorRef(editorRef);
+        return () => {
+            editorRef.current = null;
+        };
     }, [editor, editorRef]);
 
     return <EditorContent editor={editor} />;

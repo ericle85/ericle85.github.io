@@ -1,5 +1,6 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { isListType, posOfIndex } from "./drag-handle-moves";
+import { isListType } from "../blocks/list";
+import { posOfIndex } from "./drag-handle-moves";
 
 interface Unit {
     el: HTMLElement;
@@ -14,13 +15,6 @@ interface UnitDescriptor {
     size: number;
     docIndex: number;
     listType: string | null;
-}
-
-interface DescriptorArgs {
-    item: PMNode;
-    pos: number;
-    index: number;
-    listType: string;
 }
 
 type Drop =
@@ -153,19 +147,15 @@ function collectElements(root: HTMLElement): HTMLElement[] {
     return [...root.children].flatMap(listOrSelf);
 }
 
-function descriptorFor(args: DescriptorArgs): UnitDescriptor {
-    return { pos: args.pos, size: args.item.nodeSize, docIndex: args.index, listType: args.listType };
-}
-
 function descriptorsOf(child: PMNode, pos: number, index: number): UnitDescriptor[] {
     if (!isListType(child.type.name)) {
         return [{ pos, size: child.nodeSize, docIndex: index, listType: null }];
     }
     let itemPos = pos + 1;
     return child.children.map((item) => {
-        const current = itemPos;
+        const descriptor = { pos: itemPos, size: item.nodeSize, docIndex: index, listType: child.type.name };
         itemPos += item.nodeSize;
-        return descriptorFor({ item, pos: current, index, listType: child.type.name });
+        return descriptor;
     });
 }
 
@@ -173,15 +163,14 @@ function unitDescriptors(doc: PMNode): UnitDescriptor[] {
     return doc.children.flatMap((child, index) => descriptorsOf(child, posOfIndex(doc, index), index));
 }
 
-function pairUnit(descriptor: UnitDescriptor, el: HTMLElement | null): Unit[] {
-    if (!el) {
-        return [];
-    }
-    return [{ el, ...descriptor }];
-}
-
 function pairUnits(descriptors: UnitDescriptor[], els: HTMLElement[]): Unit[] {
-    return descriptors.flatMap((descriptor, i) => pairUnit(descriptor, els[i] ?? null));
+    return descriptors.flatMap((descriptor, i) => {
+        const el = els[i];
+        if (!el) {
+            return [];
+        }
+        return [{ el, ...descriptor }];
+    });
 }
 
 export { collectElements, pairUnits, resolveDrop, type Drop, type Unit, type UnitDescriptor, unitDescriptors };

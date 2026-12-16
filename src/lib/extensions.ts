@@ -4,12 +4,10 @@ import { type EditorState, type Selection, type Transaction, Plugin, PluginKey, 
 import { StarterKit } from "@tiptap/starter-kit";
 import { Divider } from "../components/blocks/divider";
 import { Header } from "../components/blocks/header";
-import { ListItem } from "../components/blocks/list";
+import { isListType, ListItem } from "../components/blocks/list";
 import { Subpage } from "../components/blocks/subpage";
 import { Text } from "../components/blocks/text";
 import { BlockSelection } from "../components/editor/block-selection";
-
-const listNames = new Set(["bulletList", "orderedList"]);
 
 interface Segment {
     child: PMNode;
@@ -25,10 +23,6 @@ interface ListRun {
     nodes: PMNode[];
 }
 
-function isList(node: PMNode): boolean {
-    return listNames.has(node.type.name);
-}
-
 function childSegments(doc: PMNode): Segment[] {
     const segments: Segment[] = [];
     let pos = 0;
@@ -41,11 +35,11 @@ function childSegments(doc: PMNode): Segment[] {
 }
 
 function canExtend(group: Segment[], segment: Segment): boolean {
-    if (group.length === 0 || !isList(segment.child)) {
+    if (group.length === 0 || !isListType(segment.child.type.name)) {
         return false;
     }
     const first = group[0]!.child;
-    return isList(first) && first.type.name === segment.child.type.name;
+    return isListType(first.type.name) && first.type.name === segment.child.type.name;
 }
 
 function appendToGroup(groups: Segment[][], segment: Segment): void {
@@ -61,7 +55,7 @@ function isMergeable(group: Segment[]): boolean {
     if (group.length < 2) {
         return false;
     }
-    return isList(group[0]!.child);
+    return isListType(group[0]!.child.type.name);
 }
 
 function toRun(group: Segment[]): ListRun {

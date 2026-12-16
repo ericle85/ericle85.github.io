@@ -1,8 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, type NodeType, type Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
-
-const LIST_TYPES = new Set(["bulletList", "orderedList"]);
+import { isListType } from "../blocks/list";
 
 interface MoveListItemOptions {
     editor: Editor;
@@ -30,19 +29,8 @@ interface SourceRemoval {
     source: SourceList;
 }
 
-function isListType(name: string): boolean {
-    return LIST_TYPES.has(name);
-}
-
 function posOfIndex(doc: PMNode, index: number): number {
     return doc.children.slice(0, index).reduce((sum, child) => sum + child.nodeSize, 0);
-}
-
-function childAt(doc: PMNode, index: number): PMNode | null {
-    if (index < 0 || index >= doc.childCount) {
-        return null;
-    }
-    return doc.child(index);
 }
 
 function listSpanOf(child: PMNode, scan: number, fromPos: number): SourceList | null {
@@ -124,9 +112,12 @@ function moveBlockMergingLists(editor: Editor, from: number, to: number): boolea
     if (to === from || to === from + 1) {
         return false;
     }
-    const left = childAt(doc, from - 1);
-    const right = childAt(doc, from + 1);
-    if (!left || !right || !isListType(left.type.name) || left.type.name !== right.type.name) {
+    if (from <= 0 || from + 1 >= doc.childCount) {
+        return moveBlock(editor, from, to);
+    }
+    const left = doc.child(from - 1);
+    const right = doc.child(from + 1);
+    if (!isListType(left.type.name) || left.type.name !== right.type.name) {
         return moveBlock(editor, from, to);
     }
     const size = doc.child(from).nodeSize;
@@ -255,4 +246,4 @@ function splitListAt(options: SplitListAtOptions): boolean {
     });
 }
 
-export { isListType, moveBlock, moveBlockMergingLists, moveListItem, moveListItemToNewList, posOfIndex, splitListAt };
+export { moveBlock, moveBlockMergingLists, moveListItem, moveListItemToNewList, posOfIndex, splitListAt };

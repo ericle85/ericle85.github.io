@@ -7,21 +7,10 @@ interface BreadcrumbsProps {
     slug: string;
 }
 
-interface CrumbCtx {
-    trail: ManifestEntry[];
+interface CrumbProps {
+    entry: ManifestEntry;
+    last: boolean;
     slug: string;
-}
-
-function navProps() {
-    return { className: "breadcrumbs", "aria-label": "breadcrumbs" };
-}
-
-function sepProps(index: number) {
-    return { key: `sep-${index}`, className: "sep" };
-}
-
-function currentCrumbProps(entry: ManifestEntry) {
-    return { key: entry.slug, "aria-current": "page" as const };
 }
 
 function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string) {
@@ -29,35 +18,33 @@ function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string) 
     navigate(slug);
 }
 
-function linkCrumbProps(entry: ManifestEntry, slug: string) {
-    return {
-        key: entry.slug,
-        href: `/${entry.slug}`,
-        onClick: (event: ReactMouseEvent<HTMLAnchorElement>) => crumbNavigate(event, slug),
-    };
-}
-
-function crumbElement(entry: ManifestEntry, isLast: boolean, slug: string): ReactElement {
-    if (isLast) {
-        return <span {...currentCrumbProps(entry)}>{entry.title}</span>;
+function Crumb({ entry, last, slug }: CrumbProps): ReactElement {
+    if (last) {
+        return <span aria-current="page">{entry.title}</span>;
     }
-    return <a {...linkCrumbProps(entry, slug)}>{entry.title}</a>;
+    return (
+        <a href={`/${entry.slug}`} onClick={(event) => crumbNavigate(event, slug)}>
+            {entry.title}
+        </a>
+    );
 }
 
-function crumbSlice(entry: ManifestEntry, index: number, ctx: CrumbCtx): ReactElement[] {
-    const crumb = crumbElement(entry, index === ctx.trail.length - 1, ctx.slug);
-    if (index === 0) {
-        return [crumb];
-    }
-    return [<span {...sepProps(index)}>/</span>, crumb];
-}
-
-function crumbItems(trail: ManifestEntry[], slug: string): ReactElement[] {
-    return trail.flatMap((entry, index) => crumbSlice(entry, index, { trail, slug }));
+function breadcrumbItems(trail: ManifestEntry[], slug: string): ReactElement[] {
+    return trail.flatMap((entry, index) => {
+        const crumb = <Crumb key={entry.slug} entry={entry} last={index === trail.length - 1} slug={slug} />;
+        if (index === 0) {
+            return [crumb];
+        }
+        return [<span key={`sep-${index}`} className="sep">/</span>, crumb];
+    });
 }
 
 function Breadcrumbs({ trail, slug }: BreadcrumbsProps): ReactElement {
-    return <nav {...navProps()}>{crumbItems(trail, slug)}</nav>;
+    return (
+        <nav className="breadcrumbs" aria-label="breadcrumbs">
+            {breadcrumbItems(trail, slug)}
+        </nav>
+    );
 }
 
 export { Breadcrumbs };

@@ -1,7 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { isListType, posOfIndex } from "../drag-handle/drag-handle-moves";
+import { isListType } from "../blocks/list";
+import { posOfIndex } from "../drag-handle/drag-handle-moves";
 import { type UnitDescriptor, unitDescriptors } from "../drag-handle/drag-handle-drop";
 
 interface SelectionRow {

@@ -1,8 +1,5 @@
 import type { CommandProps, Editor } from "@tiptap/core";
-
-function isListType(name: string): boolean {
-    return name === "bulletList" || name === "orderedList";
-}
+import { isListType } from "../blocks/list";
 
 function indentStep(props: CommandProps): boolean {
     const { state, dispatch, tr } = props;

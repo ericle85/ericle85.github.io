@@ -48,38 +48,32 @@ function ghostDecoration(target: GhostTarget): Decoration | null {
     return Decoration.node(pos, pos + node.nodeSize, { "data-ghost": ghost });
 }
 
-function isDecoration(decoration: Decoration | null): decoration is Decoration {
-    return decoration !== null;
-}
-
 function createGhostDecorations(doc: PMNode, selection: Selection): DecorationSet {
     if (!(selection instanceof TextSelection)) {
         return DecorationSet.empty;
     }
-    const found: (Decoration | null)[] = [];
+    const found: Decoration[] = [];
     doc.descendants((node, pos, parent) => {
-        found.push(ghostDecoration({ node, pos, parent, selection }));
+        const decoration = ghostDecoration({ node, pos, parent, selection });
+        if (decoration) {
+            found.push(decoration);
+        }
     });
-    return DecorationSet.create(doc, found.filter(isDecoration));
+    return DecorationSet.create(doc, found);
 }
 
-function ghostDecorations(props: { doc: PMNode; selection: Selection }): DecorationSet {
-    return createGhostDecorations(props.doc, props.selection);
-}
-
-function focusedGhostDecorations(editor: Editor, props: { doc: PMNode; selection: Selection }): DecorationSet {
+function focusedGhostDecorations(editor: Editor, doc: PMNode, selection: Selection): DecorationSet {
     if (!editor.isFocused) {
         return DecorationSet.empty;
     }
-    return ghostDecorations(props);
+    return createGhostDecorations(doc, selection);
 }
 
 function ghostTextPlugin(editor: Editor): Plugin {
-    const plugin = new Plugin({
+    return new Plugin({
         key: new PluginKey("ghostText"),
-        props: { decorations: (props) => focusedGhostDecorations(editor, props) },
+        props: { decorations: ({ doc, selection }) => focusedGhostDecorations(editor, doc, selection) },
     });
-    return plugin;
 }
 
 const GhostText = Extension.create({

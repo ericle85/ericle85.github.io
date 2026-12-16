@@ -5,6 +5,10 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction, type
 
 const listGhostText = "List";
 
+function isListType(name: string): boolean {
+    return name === "bulletList" || name === "orderedList";
+}
+
 function emptyListItem(node: Node): boolean {
     return node.type.name === "listItem" && node.childCount === 0;
 }
@@ -14,8 +18,7 @@ function emptyListPrune(state: EditorState): Transaction | null {
     const empties: [number, number][] = [];
     doc.descendants((node, pos) => {
         const emptyList =
-            (node.type.name === "bulletList" || node.type.name === "orderedList") &&
-            (node.childCount === 0 || [...node.children].every(emptyListItem));
+            isListType(node.type.name) && (node.childCount === 0 || [...node.children].every(emptyListItem));
         if (emptyList || emptyListItem(node)) {
             empties.push([pos, node.nodeSize]);
         }
@@ -119,4 +122,4 @@ const ListItem = TiptapListItem.extend({
     },
 });
 
-export { ListItem, listGhostText };
+export { isListType, ListItem, listGhostText };

@@ -32,22 +32,20 @@ function commitTitle(event: KeyboardEvent<HTMLInputElement>, editorRef: RefObjec
     }
 }
 
-function titleInputProps(title: string, slug: string, editorRef: RefObject<Editor | null>) {
-    return {
-        className: "page-title",
-        value: title,
-        placeholder: "New page",
-        "aria-label": "Page title",
-        onChange: (event: ChangeEvent<HTMLInputElement>) => setTitle(slug, event.target.value),
-        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editorRef),
-    };
-}
-
 function PageTitleDisplay({ title, slug, editing, editorRef }: PageTitleProps): ReactElement {
-    if (editing) {
-        return <input {...titleInputProps(title, slug, editorRef)} />;
+    if (!editing) {
+        return <h1 className="page-title">{title}</h1>;
     }
-    return <h1 className="page-title">{title}</h1>;
+    return (
+        <input
+            className="page-title"
+            value={title}
+            placeholder="New page"
+            aria-label="Page title"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setTitle(slug, event.target.value)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editorRef)}
+        />
+    );
 }
 
 export { PageTitleDisplay };
