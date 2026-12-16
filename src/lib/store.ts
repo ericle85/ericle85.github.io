@@ -118,7 +118,7 @@ function retitleEntry(entry: ManifestEntry, slug: string, title: string): Manife
 
 function renamePage(slug: string, title: string): string {
     const base = slugify(title);
-    if (!base) {
+    if (!base || title === "Untitled") {
         return slug;
     }
     const target = uniqueSlugFor(base, slug);
@@ -147,6 +147,22 @@ function setTitle(slug: string, title: string): void {
     }
     manifest = manifest.map((entry) => retitleEntry(entry, slug, title));
     notify();
+}
+
+function previewSlug(slug: string): string {
+    const resolved = resolveSlug(slug);
+    if (!autoSlugs.has(resolved)) {
+        return resolved;
+    }
+    const entry = manifest.find((item) => item.slug === resolved);
+    if (!entry) {
+        return resolved;
+    }
+    const base = slugify(entry.title);
+    if (!base || entry.title === "Untitled") {
+        return resolved;
+    }
+    return uniqueSlugFor(base, resolved);
 }
 
 function flushAutoSlug(slug: string): string {
@@ -231,6 +247,7 @@ export {
     setDoc,
     setTitle,
     flushAutoSlug,
+    previewSlug,
     resolveSlug,
     wasRenamed,
     hasDoc,

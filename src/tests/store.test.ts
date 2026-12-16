@@ -122,6 +122,8 @@ test("renaming an auto-created page updates its slug and references", async () =
     store.setTitle(entry.slug, "About Us");
 
     expect(store.getManifest()[1]?.slug).toBe(entry.slug);
+    expect(store.previewSlug(entry.slug)).toBe("about-us");
+    expect(store.getManifest()[1]?.slug).toBe(entry.slug);
 
     expect(store.flushAutoSlug(entry.slug)).toBe("about-us");
 

@@ -16,6 +16,7 @@ import {
     getDoc,
     getManifest,
     loadDoc,
+    previewSlug,
     resolveSlug,
     setDoc,
     subscribe,
@@ -174,22 +175,17 @@ function attachKeydownHandler(
         globalThis.removeEventListener("keydown", onEscape);
     };
 }
-function editButtonLabel(editing: boolean): string {
+function editLabels(editing: boolean): { label: string; aria: string } {
     if (editing) {
-        return "✓";
+        return { label: "✓", aria: "done editing" };
     }
-    return "✏️";
-}
-function editAriaLabel(editing: boolean): string {
-    if (editing) {
-        return "done editing";
-    }
-    return "edit page";
+    return { label: "✏️", aria: "edit page" };
 }
 function EditButton({ editing, onToggle }: { editing: boolean; onToggle: () => void }): ReactElement {
+    const { label, aria } = editLabels(editing);
     return (
-        <button className="edit-btn" type="button" onClick={onToggle} aria-label={editAriaLabel(editing)}>
-            {editButtonLabel(editing)}
+        <button className="edit-btn" type="button" onClick={onToggle} aria-label={aria}>
+            {label}
         </button>
     );
 }
@@ -252,7 +248,6 @@ export default function App(): ReactElement {
         if (!renamed) {
             setEditing(false);
         }
-        replaceUrl(slug);
         setNotFound(false);
         const state: LoadState = { cancelled: false };
         loadAndApply(slug, state, { setPage, setNotFound });
@@ -261,6 +256,12 @@ export default function App(): ReactElement {
             flushAutoSlug(slug);
         };
     }, [slug]);
+
+    const displaySlug = previewSlug(slug);
+
+    useEffect(() => {
+        replaceUrl(displaySlug);
+    }, [displaySlug]);
 
     useEffect(() => {
         document.addEventListener("click", handleSubpageClick);
