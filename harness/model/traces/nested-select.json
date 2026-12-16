@@ -151,6 +151,82 @@
                     "blocks": ["OL[LI[P:item 3],LI[P:item 2,OL[LI[P:item 2a]]]]", "P:"]
                 }
             }
+        },
+        {
+            "s": {
+                "op": "dropAtDepth",
+                "arg": "nest",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 2,OL[LI[P:item 3],LI[P:item 2a]]]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "dropAtDepth",
+                "arg": "copy",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 3"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 2,OL[LI[P:item 3],LI[P:item 2a]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "createNestedList",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 3,OL[LI[P:item 2,OL[LI[P:item 3],LI[P:item 2a]]]]]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "edgeScroll",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["P:", "OL[LI[P:item 3,OL[LI[P:item 2,OL[LI[P:item 3],LI[P:item 2a]]]]]]"]
+                }
+            }
         }
     ]
 }

@@ -172,7 +172,7 @@ a[data-subpage]:hover {
     position: fixed;
     height: 3px;
     border-radius: 2px;
-    background: #37352f;
+    background: #2383e2;
     pointer-events: none;
     z-index: 50;
 }

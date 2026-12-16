@@ -90,6 +90,34 @@ test("drag handle treats each bullet as its own block and reorders on drop", () 
     }
 });
 
+function releaseWithOption(): void {
+    domDocument.dispatchEvent(new MouseEvent("mouseup", { altKey: true, clientY: 5 }));
+}
+
+test("Option on release copies a single block only after dragging", () => {
+    const editor = makeDragEditor(docOf(paraText("one"), paraText("two")));
+    const cleanup = registerDragHandle(editor);
+    const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
+
+    try {
+        mouse(editor.view.dom, "mousemove", 0);
+        pressHandle(handle);
+        releaseWithOption();
+
+        expect(texts(editor)).toEqual(["one", "two"]);
+
+        mouse(editor.view.dom, "mousemove", 0);
+        pressHandle(handle);
+        moveDoc(5);
+        releaseWithOption();
+
+        expect(texts(editor)).toEqual(["one", "two", "one"]);
+    } finally {
+        cleanup();
+        editor.destroy();
+    }
+});
+
 test("dropping a block inside a list splits the list", () => {
     const list = bulletList([orderedItem("a"), orderedItem("b")]);
     const editor = makeDragEditor(docOf(paraText("para"), list));

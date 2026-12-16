@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { registerDragHandle } from "../drag-handle/drag-handle";
-import { blockEls, dragIndices, markSelected } from "./block-selection";
+import { blockEls, dragIndices, markSelected, moveSelected } from "./block-selection";
+import { selectionRows } from "./selection-rows";
 import { registerSelectionRect } from "./selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
@@ -179,6 +180,26 @@ test("the grabbed indentation depth excludes selected rows farther out", () => {
     expect(dragIndices(editor, 1)).toEqual([1]);
     expect(dragIndices(editor, 2)).toEqual([2]);
     expect(dragIndices(editor, 3)).toEqual([0, 3, 4]);
+
+    editor.destroy();
+});
+
+test("dropping a bullet between numbered children preserves the list types", () => {
+    const editor = makeEditor();
+    editor.commands.setContent(
+        "<ul><li><p>bullet</p></li></ul><ol><li><p>parent</p><ol><li><p>first</p></li><li><p>second</p></li></ol></li></ol>",
+    );
+    const target = selectionRows(editor.state.doc)[3]!;
+    const nested = { row: target, side: "before" as const, left: 0, width: 100, y: 0 };
+    const moved = moveSelected(editor, [0], { slot: 1, nested, copy: false });
+    const lists = editor.view.dom.querySelectorAll(":scope > ol > li > :is(ul, ol)");
+
+    expect(moved).toEqual([2]);
+    expect(Array.from(lists, (list) => [list.tagName, list.textContent])).toEqual([
+        ["OL", "first"],
+        ["UL", "bullet"],
+        ["OL", "second"],
+    ]);
 
     editor.destroy();
 });

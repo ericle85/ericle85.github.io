@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { createDragGhost, liftGhost, type MoveGhost } from "../drag-handle/drag-ghost";
 import { collectElements } from "../drag-handle/drag-handle-drop";
+import { createDragScroll, type DragScroll } from "../drag-handle/drag-scroll";
 import {
     blockEls,
     clearDragging,
@@ -11,9 +12,11 @@ import {
     markDragging,
     markSelected,
     moveSelected,
+    nestedDropFor,
     selectedDropIndex,
+    type SelectionDrop,
 } from "./block-selection";
-import { ownRowRect } from "./selection-rows";
+import { dragBox, highlight, intersecting } from "./selection-rect-geometry";
 
 interface DragState {
     startX: number;
@@ -23,17 +26,11 @@ interface DragState {
     blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; doc: PMNode } | null;
 }
 
-interface DragBox {
-    x0: number;
-    y0: number;
-    x1: number;
-    y1: number;
-}
-
 interface RectContext {
     editor: Editor;
     rect: HTMLElement;
     indicator: HTMLElement;
+    scroll: DragScroll;
     state: DragState;
     onMove: (event: Event) => void;
     onUp: (event: Event) => void;
@@ -53,36 +50,6 @@ function createOverlay(className: string): HTMLElement {
     el.style.display = "none";
     document.body.append(el);
     return el;
-}
-
-function dragBox(startX: number, startY: number, event: MouseEvent): DragBox {
-    return { x0: startX, y0: startY, x1: event.clientX, y1: event.clientY };
-}
-
-function boxIntersects(r: DOMRect, box: DragBox): boolean {
-    const left = Math.min(box.x0, box.x1);
-    const right = Math.max(box.x0, box.x1);
-    const top = Math.min(box.y0, box.y1);
-    const bottom = Math.max(box.y0, box.y1);
-    return r.right > left && r.left < right && r.bottom > top && r.top < bottom;
-}
-
-function intersecting(editor: Editor, box: DragBox): number[] {
-    return blockEls(editor)
-        .map((el, i) => ({ el, i }))
-        .filter(({ el }) => boxIntersects(ownRowRect(el), box))
-        .map(({ i }) => i);
-}
-
-function highlight(editor: Editor, rect: HTMLElement, box: DragBox): void {
-    const left = Math.min(box.x0, box.x1);
-    const top = Math.min(box.y0, box.y1);
-    rect.style.left = `${left}px`;
-    rect.style.top = `${top}px`;
-    rect.style.width = `${Math.abs(box.x1 - box.x0)}px`;
-    rect.style.height = `${Math.abs(box.y1 - box.y0)}px`;
-    rect.style.display = "block";
-    markSelected(editor, intersecting(editor, box));
 }
 
 function swallowClick(event: Event): void {
@@ -105,10 +72,20 @@ function slotForY(els: HTMLElement[], y: number): number {
     return idx;
 }
 
-function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void {
+function selectionDrop(ctx: RectContext, els: HTMLElement[], event: MouseEvent): SelectionDrop {
+    const drag = ctx.state.blockDrag;
+    const drop: SelectionDrop = { slot: slotForY(els, event.clientY), nested: null, copy: event.altKey };
+    if (drag?.doc === ctx.editor.state.doc) {
+        drop.nested = nestedDropFor(ctx.editor, drag.indices, event);
+    }
+    return drop;
+}
+
+function showIndicator(ctx: RectContext, els: HTMLElement[], drop: SelectionDrop): void {
+    const { slot, nested } = drop;
     const unit = els[Math.min(slot, els.length - 1)] ?? null;
     const drag = ctx.state.blockDrag;
-    if (!unit || drag?.doc !== ctx.editor.state.doc || selectedDropIndex(ctx.editor, drag.indices, slot) === null) {
+    if (!unit || drag?.doc !== ctx.editor.state.doc || selectedDropIndex(ctx.editor, drag.indices, drop) === null) {
         ctx.indicator.style.display = "none";
         return;
     }
@@ -120,17 +97,18 @@ function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void
     } else if (slot > 0) {
         top = mids[slot - 1] ?? rect.top;
     }
-    ctx.indicator.style.left = `${rect.left}px`;
-    ctx.indicator.style.width = `${rect.width}px`;
-    ctx.indicator.style.top = `${top}px`;
+    ctx.indicator.style.left = `${nested?.left ?? rect.left}px`;
+    ctx.indicator.style.width = `${nested?.width ?? rect.width}px`;
+    ctx.indicator.style.top = `${nested?.y ?? top}px`;
     ctx.indicator.style.display = "block";
 }
 
-function finishBlockDrag(ctx: RectContext, drag: NonNullable<DragState["blockDrag"]>, y: number): void {
+function finishBlockDrag(ctx: RectContext, drag: NonNullable<DragState["blockDrag"]>, event: MouseEvent): void {
     const els = collectElements(ctx.editor.view.dom);
     clearDragging(ctx.editor);
     ctx.indicator.style.display = "none";
-    const moved = drag.doc === ctx.editor.state.doc && moveSelected(ctx.editor, drag.indices, slotForY(els, y));
+    const moved =
+        drag.doc === ctx.editor.state.doc && moveSelected(ctx.editor, drag.indices, selectionDrop(ctx, els, event));
     if (moved) {
         markSelected(ctx.editor, moved);
     }
@@ -168,13 +146,14 @@ function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     if (state.blockDrag) {
         state.blockDrag.move(event);
         const els = collectElements(ctx.editor.view.dom);
-        showIndicator(ctx, els, slotForY(els, event.clientY));
+        showIndicator(ctx, els, selectionDrop(ctx, els, event));
         return;
     }
     highlight(ctx.editor, ctx.rect, dragBox(state.startX, state.startY, event));
 }
 
 function onMouseUp(ctx: RectContext, event: MouseEvent): void {
+    ctx.scroll.stop();
     document.removeEventListener("mousemove", ctx.onMove);
     document.removeEventListener("mouseup", ctx.onUp);
     ctx.rect.style.display = "none";
@@ -185,17 +164,18 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     state.dragging = false;
     const { blockDrag } = state;
     blockDrag?.ghost.remove();
-    state.blockDrag = null;
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
         return;
     }
     if (!state.moved) {
+        state.blockDrag = null;
         return;
     }
     event.preventDefault();
     if (blockDrag) {
-        finishBlockDrag(ctx, blockDrag, event.clientY);
+        finishBlockDrag(ctx, blockDrag, event);
+        state.blockDrag = null;
         return;
     }
     if (!ctx.editor.state.selection.empty) {
@@ -236,6 +216,7 @@ function grabSelected(ctx: RectContext, event: MouseEvent, block: HTMLElement): 
 }
 
 function onBlockDragDown(ctx: RectContext, event: MouseEvent): void {
+    document.removeEventListener("click", swallowClick, true);
     const target = event.target as HTMLElement | null;
     const block = target?.closest<HTMLElement>(".selected-block");
     if (block && !target?.closest(".slash-menu")) {
@@ -254,8 +235,13 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     if (ctx.state.dragging) {
         return;
     }
-    if (!target?.closest(".ProseMirror > *")) {
-        ctx.editor.view.dom.blur();
+    const root = ctx.editor.view.dom;
+    if (target && target !== root && root.contains(target)) {
+        clearSelection(ctx.editor);
+        return;
+    }
+    if (target !== root) {
+        root.blur();
         globalThis.getSelection()?.removeAllRanges();
     }
     beginRectDrag(ctx, event, null);
@@ -269,8 +255,14 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         editor,
         rect,
         indicator,
+        scroll: createDragScroll((event) => onMouseMove(ctx, event)),
         state,
-        onMove: (event) => onMouseMove(ctx, event as MouseEvent),
+        onMove: (event) => {
+            onMouseMove(ctx, event as MouseEvent);
+            if (state.blockDrag && state.moved) {
+                ctx.scroll.update(event as MouseEvent);
+            }
+        },
         onUp: (event) => onMouseUp(ctx, event as MouseEvent),
         onDown: (event) => onMouseDown(ctx, event as MouseEvent),
         onBlockDrag: (event) => onBlockDragDown(ctx, event as MouseEvent),
@@ -280,6 +272,8 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
     document.addEventListener("mousedown", ctx.onDown);
     document.addEventListener("keydown", ctx.onKey, true);
     const stop = () => {
+        ctx.scroll.stop();
+        document.removeEventListener("click", swallowClick, true);
         document.removeEventListener("mousedown", ctx.onBlockDrag, true);
         document.removeEventListener("mousedown", ctx.onDown);
         document.removeEventListener("mousemove", ctx.onMove);

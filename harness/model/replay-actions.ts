@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import type { Browser } from "../browser";
 import { anchor, edit, editor, handleVisible, list, pair, secondItem, title, top } from "./replay-fixtures";
-import { dragNestedChildAction } from "./replay-nested-drag";
+import {
+    createNestedListAction,
+    dragNestedChildAction,
+    dropAtDepthAction,
+    edgeScrollAction,
+    selectAllBlocksAction,
+} from "./replay-nested-drag";
 import type { PerformContext, Point } from "./replay-types";
 
 async function center(browser: Browser, selector: string): Promise<Point> {
@@ -36,17 +42,18 @@ async function drag({
     await browser.hover(from.x, from.y);
     await browser.waitFor(handleVisible);
     const handle = await center(browser, ".drag-handle");
-    const to = await center(browser, target);
+    const centerOfTarget = await center(browser, target);
+    const to = { x: centerOfTarget.x, y: centerOfTarget.y - 3 };
     await browser.mouseDown(handle.x, handle.y);
     await browser.hover(to.x, to.y);
     try {
-        assert.equal(await browser.eval(visibleScript(".drag-ghost")), true);
-        assert.equal(await browser.eval(visibleScript(".drop-indicator")), moves);
+        assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), true);
+        assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), moves);
     } finally {
         await browser.mouseUp(to.x, to.y);
     }
-    assert.equal(await browser.eval(visibleScript(".drag-ghost")), false);
-    assert.equal(await browser.eval(visibleScript(".drop-indicator")), false);
+    assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), false);
+    assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), false);
 }
 
 function caretScript(selector: string): string {
@@ -160,6 +167,8 @@ async function splitListDragAction({ browser }: PerformContext): Promise<void> {
     const from = (await browser.eval(gapBlockScript)) as Point;
     await browser.hover(from.x, from.y);
     await browser.waitFor(handleVisible);
+    const handle = await center(browser, ".drag-handle");
+    await browser.mouseDown(handle.x, handle.y);
     const to = (await browser.eval(olItemScript)) as Point;
     await browser.hover(to.x, to.y);
     await browser.mouseUp(to.x, to.y);
@@ -217,13 +226,6 @@ async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
     assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), false);
 }
 
-async function selectAllBlocksAction({ browser }: PerformContext): Promise<void> {
-    await browser.click("body", 0.95, 0.5);
-    assert.equal(await browser.eval("document.activeElement === document.body"), true);
-    await browser.press("Meta-a");
-    assert.equal(await browser.eval("getSelection().toString()"), "");
-}
-
 type OpAction = (ctx: PerformContext) => Promise<void>;
 
 const opActions: Record<string, OpAction> = {
@@ -279,6 +281,9 @@ const opActions: Record<string, OpAction> = {
     selectAllBlocks: selectAllBlocksAction,
     dragSelected: dragSelectedAction,
     dragNestedChild: dragNestedChildAction,
+    dropAtDepth: dropAtDepthAction,
+    createNestedList: createNestedListAction,
+    edgeScroll: edgeScrollAction,
     deleteSelected: ({ browser }) => browser.press("Backspace"),
 };
 

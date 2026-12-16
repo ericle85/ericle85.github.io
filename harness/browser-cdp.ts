@@ -55,6 +55,7 @@ interface InnerResult {
 interface Point {
     x: number;
     y: number;
+    modifiers?: number;
 }
 
 function disconnectPending(ctx: CdpCtx): void {
@@ -128,7 +129,7 @@ async function evalJs(ctx: CdpCtx, expression: string, timeoutMs: number = COMMA
 type MouseType = "mouseMoved" | "mousePressed" | "mouseReleased";
 
 function mouseParams(type: MouseType, point: Point): Record<string, unknown> {
-    const params: Record<string, unknown> = { type, x: point.x, y: point.y };
+    const params: Record<string, unknown> = { type, x: point.x, y: point.y, modifiers: point.modifiers ?? 0 };
     if (type !== "mouseMoved") {
         params.button = "left";
         params.clickCount = 1;

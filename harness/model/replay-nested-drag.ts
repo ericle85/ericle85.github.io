@@ -8,9 +8,9 @@ interface RowPoint extends Point {
     bottom: number;
 }
 
-async function rowPoint(browser: Browser, text: string): Promise<RowPoint> {
+async function rowPoint(browser: Browser, text: string, selector = ".tiptap li > p"): Promise<RowPoint> {
     return (await browser.eval(`(() => {
-    const row = [...document.querySelectorAll(".tiptap li > p")].find((el) => el.textContent === ${JSON.stringify(text)});
+    const row = [...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.textContent === ${JSON.stringify(text)});
     const { left, top, bottom, width } = row.getBoundingClientRect();
     return { x: left + width / 2, y: (top + bottom) / 2, left, top, bottom };
 })()`)) as RowPoint;
@@ -59,4 +59,49 @@ async function dragNestedChildAction({ browser }: PerformContext): Promise<void>
     await preview(browser, childHandle, { to: { x: after.x, y: after.y + 6 }, expected: ["item 2item 2a"] });
 }
 
-export { dragNestedChildAction };
+async function dropAtDepthAction({ browser, state }: PerformContext): Promise<void> {
+    const from = await hoverHandle(browser, await rowPoint(browser, "item 3"));
+    const copy = state.arg === "copy";
+    const to = await rowPoint(browser, "item 2a");
+    const modifiers = Number(copy);
+    let y = to.top + 2;
+    let { x } = to;
+    if (copy) {
+        y = to.bottom - 2;
+        x = from.x - 24;
+    }
+    await browser.mouseDown(from.x, from.y);
+    await browser.hover(x, y, modifiers);
+    await browser.mouseUp(x, y, modifiers);
+}
+
+async function createNestedListAction({ browser }: PerformContext): Promise<void> {
+    const from = await hoverHandle(browser, await rowPoint(browser, "item 2"));
+    const to = await rowPoint(browser, "item 3", ".tiptap > ol > li > p");
+    await browser.mouseDown(from.x, from.y);
+    await browser.hover(to.left + 8, to.bottom - 2);
+    await browser.mouseUp(to.left + 8, to.bottom - 2);
+}
+
+async function edgeScrollAction({ browser }: PerformContext): Promise<void> {
+    const edge = Number(
+        await browser.eval('document.querySelector(".tiptap").style.minHeight = "220vh"; innerHeight - 2'),
+    );
+    const from = await hoverHandle(browser, await rowPoint(browser, "item 3", ".tiptap > ol > li > p"));
+    await browser.mouseDown(from.x, from.y);
+    await browser.hover(from.x, edge);
+    const scrolled = await browser.eval(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(scrollY))))",
+    );
+    await browser.mouseUp(from.x, edge);
+    assert.ok(Number(scrolled) > 0);
+}
+
+async function selectAllBlocksAction({ browser }: PerformContext): Promise<void> {
+    await browser.click("body", 0.95, 0.5);
+    assert.equal(await browser.eval("document.activeElement === document.body"), true);
+    await browser.press("Meta-a");
+    assert.equal(await browser.eval("getSelection().toString()"), "");
+}
+
+export { createNestedListAction, dragNestedChildAction, dropAtDepthAction, edgeScrollAction, selectAllBlocksAction };

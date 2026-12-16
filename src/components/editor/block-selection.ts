@@ -2,7 +2,17 @@ import { type Editor, Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { unitDescriptors } from "../drag-handle/drag-handle-drop";
-import { dragRowIndices, insertRows, removeRows, selectedRows, selectionRows } from "./selection-rows";
+import {
+    canDropNested,
+    dragRowIndices,
+    insertNested,
+    insertRows,
+    nestedDropAt,
+    type NestedDrop,
+    removeRows,
+    selectedRows,
+    selectionRows,
+} from "./selection-rows";
 
 const SELECTION_KEY = new PluginKey<Set<number>>("blockSelection");
 const DRAGGING_KEY = new PluginKey<Set<number>>("blockDragging");
@@ -156,32 +166,59 @@ function handleBlockSelectionKey(editor: Editor, event: KeyboardEvent): void {
     }
 }
 
-function selectedDropIndex(editor: Editor, indices: number[], slot: number): number | null {
+interface SelectionDrop {
+    slot: number;
+    nested: NestedDrop | null;
+    copy: boolean;
+}
+
+function nestedDropFor(editor: Editor, indices: number[], event: MouseEvent): NestedDrop | null {
+    const rows = selectedRows(selectionRows(editor.state.doc), indices);
+    if (rows.length > 0 && rows.every((row) => row.list)) {
+        return nestedDropAt(editor, event);
+    }
+    return null;
+}
+
+function selectedDropIndex(editor: Editor, indices: number[], drop: SelectionDrop): number | null {
     const { doc } = editor.state;
     const rows = selectedRows(selectionRows(doc), indices);
+    if (drop.nested && !canDropNested(rows, drop.nested, drop.copy)) {
+        return null;
+    }
+    if (drop.nested || drop.copy) {
+        return drop.slot;
+    }
     const positions = new Set(rows.map((row) => row.pos));
     const top = unitDescriptors(doc)
         .map(({ pos }, index) => ({ pos, index }))
         .filter(({ pos }) => positions.has(pos))
         .map(({ index }) => index);
-    const insertAt = slot - top.filter((index) => index < slot).length;
+    const insertAt = drop.slot - top.filter((index) => index < drop.slot).length;
     if (rows.length === top.length && top.every((index, rank) => index === insertAt + rank)) {
         return null;
     }
     return insertAt;
 }
 
-function moveSelected(editor: Editor, indices: number[], slot: number): number[] | null {
-    const insertAt = selectedDropIndex(editor, indices, slot);
+function moveSelected(editor: Editor, indices: number[], drop: SelectionDrop): number[] | null {
+    const insertAt = selectedDropIndex(editor, indices, drop);
     if (insertAt === null) {
         return null;
     }
-    const moving = selectedRows(selectionRows(editor.state.doc), indices);
+    const { doc } = editor.state;
+    const sources = selectedRows(selectionRows(doc), indices);
+    let moving = sources;
+    if (drop.copy) {
+        moving = sources.map((row) => ({ ...row, node: doc.type.schema.nodeFromJSON(row.node.toJSON()) }));
+    }
     const nodes = new Set(moving.map((row) => row.node));
     editor.commands.command(({ tr, dispatch }) => {
         tr.setMeta("skipTrailingNode", true);
-        removeRows(tr, moving);
-        const anchor = insertRows(tr, moving, insertAt);
+        if (!drop.copy) {
+            removeRows(tr, moving);
+        }
+        const anchor = (drop.nested && insertNested(tr, moving, drop.nested)) ?? insertRows(tr, moving, insertAt);
         tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
         dispatch?.(tr);
         return true;
@@ -202,5 +239,7 @@ export {
     markDragging,
     markSelected,
     moveSelected,
+    nestedDropFor,
     selectedDropIndex,
+    type SelectionDrop,
 };

@@ -38,9 +38,9 @@ interface Browser {
     navigate: (url: string) => Promise<void>;
     eval: (expression: string) => Promise<unknown>;
     click: (selector: string, fx?: number, fy?: number) => Promise<void>;
-    hover: (x: number, y: number) => Promise<void>;
+    hover: (x: number, y: number, modifiers?: number) => Promise<void>;
     mouseDown: (x: number, y: number) => Promise<void>;
-    mouseUp: (x: number, y: number) => Promise<void>;
+    mouseUp: (x: number, y: number, modifiers?: number) => Promise<void>;
     type: (text: string) => Promise<void>;
     press: (key: string) => Promise<void>;
     startScreencast: (onFrame: FrameHandler) => Promise<void>;
@@ -206,9 +206,9 @@ function buildBrowser(ctx: CdpCtx): Browser {
         navigate: (url: string) => navigatePage(ctx, url),
         eval: (expression: string) => evalJs(ctx, expression),
         click: (selector: string, fx = 0.5, fy = 0.5) => clickAt(ctx, { selector, fx, fy }),
-        hover: (x: number, y: number) => mouseCommand(ctx, "mouseMoved", { x, y }),
+        hover: (x, y, modifiers) => mouseCommand(ctx, "mouseMoved", { x, y, modifiers }),
         mouseDown: (x: number, y: number) => mouseCommand(ctx, "mousePressed", { x, y }),
-        mouseUp: (x: number, y: number) => mouseCommand(ctx, "mouseReleased", { x, y }),
+        mouseUp: (x, y, modifiers) => mouseCommand(ctx, "mouseReleased", { x, y, modifiers }),
         type: (text: string) => insertText(ctx, text),
         press: (key: string) => pressKey(ctx, key),
         startScreencast: (onFrame: FrameHandler) => startScreencast(ctx, onFrame),

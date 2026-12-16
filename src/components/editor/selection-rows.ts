@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { isListType, posOfIndex } from "../drag-handle/drag-handle-moves";
@@ -9,6 +10,14 @@ interface SelectionRow {
     list: PMNode | null;
     listPos: number;
     depth: number;
+}
+
+interface NestedDrop {
+    row: SelectionRow;
+    side: "before" | "after" | "inside";
+    left: number;
+    width: number;
+    y: number;
 }
 
 function selectionRows(doc: PMNode): SelectionRow[] {
@@ -71,6 +80,45 @@ function ownRowRect(el: HTMLElement): DOMRect {
     return new DOMRect(rect.left, rect.top, rect.width, list.getBoundingClientRect().top - rect.top);
 }
 
+function dropAtRow(row: SelectionRow, el: HTMLElement, event: MouseEvent): NestedDrop | null {
+    const rect = ownRowRect(el);
+    const { clientX, clientY } = event;
+    if (!row.list || rect.height <= 0 || clientY < rect.top || clientY > rect.bottom + 4) {
+        return null;
+    }
+    if (clientY >= rect.top + rect.height * 0.75 && clientX >= rect.left && clientX < rect.left + 24) {
+        return { row, side: "inside", left: rect.left + 22, width: rect.width - 22, y: rect.bottom };
+    }
+    const gutter = (el.parentElement?.getBoundingClientRect().left ?? rect.left) - 26;
+    if (row.depth === 0 || clientX < gutter) {
+        return null;
+    }
+    if (clientY <= rect.top + rect.height / 2) {
+        return { row, side: "before", left: rect.left, width: rect.width, y: rect.top };
+    }
+    return { row, side: "after", left: rect.left, width: rect.width, y: el.getBoundingClientRect().bottom };
+}
+
+function nestedDropAt(editor: Editor, event: MouseEvent): NestedDrop | null {
+    return selectionRows(editor.state.doc).reduce<NestedDrop | null>((found, row) => {
+        const el = editor.view.nodeDOM(row.pos);
+        if (found || !(el instanceof HTMLElement)) {
+            return found;
+        }
+        return dropAtRow(row, el, event);
+    }, null);
+}
+
+function canDropNested(rows: SelectionRow[], drop: NestedDrop, copy: boolean): boolean {
+    if (rows.length === 0 || rows.some((row) => !row.list)) {
+        return false;
+    }
+    if (copy) {
+        return true;
+    }
+    return !rows.some(({ pos, node }) => drop.row.pos >= pos && drop.row.pos < pos + node.nodeSize);
+}
+
 function removeRow(tr: Transaction, row: SelectionRow): void {
     const from = tr.mapping.map(row.pos);
     const $from = tr.doc.resolve(from);
@@ -105,6 +153,54 @@ function wrapRows(rows: SelectionRow[]): Fragment {
     );
 }
 
+function insertUnderRow(tr: Transaction, rows: SelectionRow[], drop: NestedDrop): number {
+    const { pos } = tr.mapping.mapResult(drop.row.pos + drop.row.node.nodeSize - 1, -1);
+    const list = tr.doc.nodeAt(tr.mapping.map(drop.row.pos))?.lastChild;
+    if (list && rows.every((row) => row.list?.type === list.type)) {
+        tr.insert(
+            pos - 1,
+            rows.map((row) => row.node),
+        );
+        return pos - 1;
+    }
+    tr.insert(pos, wrapRows(rows));
+    return pos;
+}
+
+function splitPosition(tr: Transaction, pos: number): number {
+    const $pos = tr.doc.resolve(pos);
+    if ($pos.parentOffset === 0) {
+        return $pos.before();
+    }
+    if ($pos.parentOffset === $pos.parent.content.size) {
+        return $pos.after();
+    }
+    tr.split(pos);
+    return pos + 1;
+}
+
+function insertNested(tr: Transaction, rows: SelectionRow[], drop: NestedDrop): number {
+    const from = drop.row.pos;
+    const end = from + drop.row.node.nodeSize;
+    if (drop.side === "inside") {
+        return insertUnderRow(tr, rows, drop);
+    }
+    let pos = tr.mapping.map(from);
+    if (drop.side === "after") {
+        ({ pos } = tr.mapping.mapResult(end, -1));
+    }
+    if (rows.some((row) => row.list?.type !== drop.row.list?.type)) {
+        const boundary = splitPosition(tr, pos);
+        tr.insert(boundary, wrapRows(rows));
+        return boundary;
+    }
+    tr.insert(
+        pos,
+        rows.map((row) => row.node),
+    );
+    return pos;
+}
+
 function insertRows(tr: Transaction, rows: SelectionRow[], slot: number): number {
     const units = unitDescriptors(tr.doc);
     const next = units[slot];
@@ -136,4 +232,15 @@ function insertRows(tr: Transaction, rows: SelectionRow[], slot: number): number
     return pos;
 }
 
-export { dragRowIndices, insertRows, ownRowRect, removeRows, selectedRows, selectionRows };
+export {
+    canDropNested,
+    dragRowIndices,
+    insertNested,
+    insertRows,
+    nestedDropAt,
+    type NestedDrop,
+    ownRowRect,
+    removeRows,
+    selectedRows,
+    selectionRows,
+};

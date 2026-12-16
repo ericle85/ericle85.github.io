@@ -152,6 +152,22 @@ function pressSelectAll(target: HTMLElement): boolean {
     return target.dispatchEvent(event);
 }
 
+test("a drag starting on unselected text does not start a selection rectangle", () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const { stop } = registerSelectionRect(editor);
+    const first = editor.view.dom.firstElementChild as HTMLElement;
+    mouse({ type: "mousedown", x: 10, y: 10, target: first });
+    mouse({ type: "mousemove", x: 50, y: 40, target: domDocument, buttons: 1 });
+
+    expect(domDocument.querySelector<HTMLElement>(".selection-rect")?.style.display).toBe("none");
+    expect(editor.view.dom.querySelector(".selected-block")).toBeNull();
+
+    mouse({ type: "mouseup", x: 50, y: 40, target: domDocument });
+    stop();
+    editor.destroy();
+});
+
 test("Command+A replaces the editor's text highlight with a block selection", () => {
     const editor = makeEditor();
     const { stop } = registerSelectionRect(editor);
