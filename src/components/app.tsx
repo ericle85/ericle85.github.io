@@ -24,10 +24,9 @@ import {
     wasRenamed,
 } from "../lib/store";
 import { Breadcrumbs } from "./breadcrumbs";
-import { indentText, outdentText } from "./editor/indent";
 import { PageEditor } from "./editor/page-editor";
+import { attachKeydownHandler } from "./page-keydown";
 import { PageTitleDisplay } from "./page-title";
-import { isSlashMenuOpen } from "./slash-menu/slash-menu";
 
 interface PageState {
     slug: string;
@@ -114,91 +113,6 @@ function handleSubpageMousedown(event: MouseEvent): void {
     }
 }
 
-function canIndent(editor: Editor): boolean {
-    if (isSlashMenuOpen() || !editor.isFocused) {
-        return false;
-    }
-    const { $from } = editor.state.selection;
-    if ($from.parent.type.name !== "paragraph") {
-        return false;
-    }
-    if (!editor.isActive("listItem")) {
-        return true;
-    }
-    const depth = $from.depth - 1;
-    return depth > 0 && $from.node(depth).type.name === "listItem" && $from.index(depth) > 0;
-}
-
-function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
-    event.preventDefault();
-    if (event.shiftKey) {
-        outdentText(editor);
-        return;
-    }
-    indentText(editor);
-}
-
-function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor | null>) {
-    if (event.key !== "Tab") {
-        return;
-    }
-    const editor = editorRef.current;
-    if (!editor) {
-        return;
-    }
-    if (canIndent(editor)) {
-        indentOrOutdent(event, editor);
-        return;
-    }
-    if (!editor.isActive("listItem")) {
-        event.preventDefault();
-    }
-}
-
-function handlePageSelectAll(event: KeyboardEvent, container: HTMLElement | null): boolean {
-    if (!container) {
-        return false;
-    }
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "a") {
-        return false;
-    }
-    const { target } = event;
-    if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable]")) {
-        return false;
-    }
-    const selection = globalThis.getSelection();
-    if (!selection) {
-        return false;
-    }
-    event.preventDefault();
-    const range = container.ownerDocument.createRange();
-    range.selectNodeContents(container);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    return true;
-}
-
-function attachKeydownHandler(
-    editing: boolean,
-    editorRef: RefObject<Editor | null>,
-    exitEditing: () => void,
-): (() => void) | null {
-    if (!editing) {
-        return null;
-    }
-    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editorRef);
-    const onEscape = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !isSlashMenuOpen()) {
-            exitEditing();
-        }
-    };
-    globalThis.addEventListener("keydown", onKeyDown, true);
-    globalThis.addEventListener("keydown", onEscape);
-    return () => {
-        globalThis.removeEventListener("keydown", onKeyDown, true);
-        globalThis.removeEventListener("keydown", onEscape);
-    };
-}
 function editLabels(editing: boolean): { label: string; aria: string } {
     if (editing) {
         return { label: "✓", aria: "done editing" };
@@ -238,21 +152,21 @@ function bodyItems(options: BodyOptions): ReactElement[] {
         return [];
     }
     return [
-        <PageTitleDisplay
-            key="title"
-            title={options.title}
-            slug={options.slug}
-            editing={options.editing}
-            editorRef={options.editorRef}
-        />,
-        <PageEditor
-            key="editor"
-            slug={options.slug}
-            doc={page.doc}
-            editable={options.editing}
-            editorRef={options.editorRef}
-            onDocChange={options.onDocChange}
-        />,
+        <div className="page-content" key="content">
+            <PageTitleDisplay
+                title={options.title}
+                slug={options.slug}
+                editing={options.editing}
+                editorRef={options.editorRef}
+            />
+            <PageEditor
+                slug={options.slug}
+                doc={page.doc}
+                editable={options.editing}
+                editorRef={options.editorRef}
+                onDocChange={options.onDocChange}
+            />
+        </div>,
     ];
 }
 
@@ -264,7 +178,6 @@ export default function App(): ReactElement {
     const [notFound, setNotFound] = useState(false);
     const [editing, setEditing] = useState(false);
     const editorRef = useRef<Editor | null>(null);
-    const contentRef = useRef<HTMLDivElement | null>(null);
     const previousSlug = useRef(slug);
 
     useEffect(() => {
@@ -294,21 +207,7 @@ export default function App(): ReactElement {
         };
     }, []);
 
-    useEffect(() => {
-        const detach = attachKeydownHandler(editing, editorRef, () => setEditing(false));
-        return () => detach?.();
-    }, [editing]);
-
-    useEffect(() => {
-        if (editing) {
-            return;
-        }
-        const onKeyDown = (event: KeyboardEvent) => {
-            handlePageSelectAll(event, contentRef.current);
-        };
-        globalThis.addEventListener("keydown", onKeyDown, true);
-        return () => globalThis.removeEventListener("keydown", onKeyDown, true);
-    }, [editing]);
+    useEffect(() => attachKeydownHandler(editing, editorRef, () => setEditing(false)), [editing]);
 
     const handleDocChange = (doc: JSONContent) => {
         const target = resolveSlug(slug);
@@ -325,11 +224,9 @@ export default function App(): ReactElement {
         <div className="app">
             <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
             <Breadcrumbs trail={trail} />
-            <div className="page-content" ref={contentRef}>
-                {body}
-            </div>
+            {body}
         </div>
     );
 }
 
-export { handlePageSelectAll, handleSubpageMousedown };
+export { handleSubpageMousedown };
