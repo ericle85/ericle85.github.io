@@ -49,6 +49,7 @@ function starterKitConfig() {
         heading: false,
         listItem: false,
         horizontalRule: false,
+        trailingNode: { notAfter: ["heading"] },
     });
 }
 

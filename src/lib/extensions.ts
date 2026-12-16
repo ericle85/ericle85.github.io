@@ -175,6 +175,7 @@ const baseExtensions = [
         heading: false,
         listItem: false,
         horizontalRule: false,
+        trailingNode: { notAfter: ["heading"] },
     }),
     Text,
     Header,

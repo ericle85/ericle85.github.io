@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { NodeSelection } from "@tiptap/pm/state";
+import { slashItems } from "../slash-menu/slash-menu-items";
 import {
     blockPosition,
     bulletList,
@@ -138,6 +139,60 @@ test("backspace on a non-empty list item does not lift it out of the list", () =
     const doc = docJson(editor);
 
     expect(doc.content?.[0]?.type).toBe("bulletList");
+
+    editor.destroy();
+});
+
+test("divider in the middle of a bullet list splits the list", () => {
+    const list = bulletList([
+        listItem([paraText("apple")]),
+        listItem([paraText("banana")]),
+        listItem([paraText("cherry")]),
+    ]);
+    const editor = makeEditor({ type: "doc", content: [list] });
+    let caret = 0;
+    editor.state.doc.descendants((node, pos) => {
+        if (node.isTextblock && node.textContent === "banana") {
+            caret = pos + 2;
+        }
+    });
+    editor.commands.setTextSelection(caret);
+    slashItems("home")
+        .find((item) => item.id === "divider")
+        ?.action(editor);
+    const content = docJson(editor).content ?? [];
+    const lists = content.filter((block) => block.type === "bulletList");
+
+    expect(content.filter((block) => block.type === "horizontalRule")).toHaveLength(1);
+    expect(lists).toHaveLength(2);
+    expect(itemTexts(lists[0]?.content ?? [])).toEqual(["apple", "banana"]);
+    expect(itemTexts(lists[1]?.content ?? [])).toEqual(["cherry"]);
+    expect(editor.state.selection.$from.parent.textContent).toBe("cherry");
+
+    editor.destroy();
+});
+
+test("divider in the middle of a numbered list splits the list", () => {
+    const list = orderedList([orderedItem("one"), orderedItem("two"), orderedItem("three")]);
+    const editor = makeEditor({ type: "doc", content: [list] });
+    let caret = 0;
+    editor.state.doc.descendants((node, pos) => {
+        if (node.isTextblock && node.textContent === "two") {
+            caret = pos + 2;
+        }
+    });
+    editor.commands.setTextSelection(caret);
+    slashItems("home")
+        .find((item) => item.id === "divider")
+        ?.action(editor);
+    const content = docJson(editor).content ?? [];
+    const lists = content.filter((block) => block.type === "orderedList");
+
+    expect(content.filter((block) => block.type === "horizontalRule")).toHaveLength(1);
+    expect(lists).toHaveLength(2);
+    expect(itemTexts(lists[0]?.content ?? [])).toEqual(["one", "two"]);
+    expect(itemTexts(lists[1]?.content ?? [])).toEqual(["three"]);
+    expect(editor.state.selection.$from.parent.textContent).toBe("three");
 
     editor.destroy();
 });
