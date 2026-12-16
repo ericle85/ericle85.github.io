@@ -25,6 +25,7 @@ interface DragState {
     startY: number;
     dragging: boolean;
     moved: boolean;
+    belowLast: boolean;
     before: number[];
     blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; doc: PMNode } | null;
 }
@@ -144,7 +145,7 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     if (!state.dragging) {
         return;
     }
-    const { blockDrag } = state;
+    const { blockDrag, belowLast } = state;
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
     }
@@ -154,6 +155,9 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     }
     endRectDrag(ctx);
     if (!state.moved || blockDrag) {
+        if (!state.moved && belowLast) {
+            insertParagraphAtEnd(ctx.editor);
+        }
         return;
     }
     event.preventDefault();
@@ -170,7 +174,14 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
 
 function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState["blockDrag"]): void {
     const { state } = ctx;
-    Object.assign(state, { startX: event.clientX, startY: event.clientY, dragging: true, moved: false, blockDrag });
+    Object.assign(state, {
+        startX: event.clientX,
+        startY: event.clientY,
+        dragging: true,
+        moved: false,
+        belowLast: false,
+        blockDrag,
+    });
     state.before = selectedIndices(ctx.editor);
     document.addEventListener("mousemove", ctx.onMove);
     document.addEventListener("mouseup", ctx.onUp);
@@ -222,15 +233,18 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
         return;
     }
     const root = ctx.editor.view.dom;
-    if (target && target !== root && root.contains(target)) {
-        clearSelection(ctx.editor);
-        return;
-    }
     const last = root.lastElementChild;
-    if (target === root && last !== null && event.clientY > last.getBoundingClientRect().bottom) {
+    if (last !== null && event.clientY > last.getBoundingClientRect().bottom) {
         event.preventDefault();
         clearSelection(ctx.editor);
-        insertParagraphAtEnd(ctx.editor);
+        root.blur();
+        globalThis.getSelection()?.removeAllRanges();
+        beginRectDrag(ctx, event, null);
+        ctx.state.belowLast = true;
+        return;
+    }
+    if (target && target !== root && root.contains(target)) {
+        clearSelection(ctx.editor);
         return;
     }
     if (target !== root) {
@@ -255,7 +269,15 @@ function onSelectionKey(ctx: RectContext, event: KeyboardEvent): void {
 function registerSelectionRect(editor: Editor): SelectionRectControls {
     const rect = createOverlay("selection-rect");
     const indicator = createOverlay("drop-indicator");
-    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: null, before: [] };
+    const state: DragState = {
+        startX: 0,
+        startY: 0,
+        dragging: false,
+        moved: false,
+        belowLast: false,
+        blockDrag: null,
+        before: [],
+    };
     const ctx: RectContext = {
         editor,
         rect,

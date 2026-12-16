@@ -31,6 +31,36 @@ test("clicking below the last block appends a paragraph and focuses it", () => {
     editor.destroy();
 });
 
+test("clicking below the last block outside the editor width appends a paragraph", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    fakeRects(editor);
+    editor.view.dom.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 120 }) as DOMRect;
+    mouse({ type: "mousedown", x: 500, y: 90, target: document.body });
+    mouse({ type: "mouseup", x: 500, y: 90, target: document.body });
+
+    expect(texts(editor)).toEqual(["a", "b", "c", ""]);
+    expect(editor.state.selection.from).toBe(10);
+
+    stop();
+    editor.destroy();
+});
+
+test("dragging below the last block does a rectangle select without appending a paragraph", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    fakeRects(editor);
+    mouse({ type: "mousedown", x: 200, y: 90, target: document.body });
+    mouse({ type: "mousemove", x: 210, y: 90, target: document });
+    mouse({ type: "mouseup", x: 210, y: 90, target: document });
+
+    expect(texts(editor)).toEqual(["a", "b", "c"]);
+    expect(editor.state.doc.childCount).toBe(3);
+
+    stop();
+    editor.destroy();
+});
+
 test("clicking below an already empty last paragraph focuses it without adding another", () => {
     const editor = makeEditor({
         type: "doc",
