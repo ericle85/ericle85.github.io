@@ -201,6 +201,8 @@ test("Escape selects the current block and then clears the selection", () => {
 
     expect(key(editor.view.dom, "Escape")).toBe(false);
     expect(selectionTexts(editor.view.dom)).toEqual(["b"]);
+    expect(editor.isFocused).toBe(false);
+    expect(domWindow.getSelection()?.rangeCount ?? 0).toBe(0);
     expect(key(editor.view.dom, "Escape")).toBe(false);
     expect(selectionTexts(editor.view.dom)).toEqual([]);
 

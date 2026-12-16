@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
+import { sleep } from "bun";
 import { registerDragHandle } from "../components/drag-handle/drag-handle";
 import { blockEls, dragIndices, markSelected, moveSelected, selectedIndices } from "../components/editor/block-selection";
 import { selectionRows } from "../components/editor/selection-rows";
@@ -44,6 +45,41 @@ test("deleting every block leaves a single empty paragraph", () => {
     pressBackspace();
 
     expect(texts(editor)).toEqual([""]);
+
+    stop();
+    editor.destroy();
+});
+
+test("Arrow keys move block selection and hide the pointer", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    editor.commands.setTextSelection(1);
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+
+    expect(editor.view.dom.querySelector(".selected-block")?.textContent).toBe("b");
+    expect(domDocument.documentElement.classList.contains("hide-cursor")).toBe(true);
+
+    stop();
+    editor.destroy();
+});
+
+test("Enter opens the selected block for typing", async () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const { stop } = registerSelectionRect(editor);
+
+    rectSelect(editor, 0, 10);
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await sleep(20);
+
+    expect(editor.view.dom.querySelector(".selected-block")).toBeNull();
+    expect(editor.isFocused).toBe(true);
+    expect(editor.state.selection.from).toBe(2);
+
+    editor.commands.insertContent("!");
+
+    expect(texts(editor)[0]).toBe("a!");
 
     stop();
     editor.destroy();

@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { isSlashMenuOpen } from "../slash-menu/slash-menu";
-import { blockEls, clearSelection, deleteSelected, markSelected, selectedIndices } from "./block-selection";
+import { blockEls, clearCaret, clearSelection, deleteSelected, hidePointer, markSelected, selectedIndices } from "./block-selection";
 import { selectionRows } from "./selection-rows";
 
 interface SelectionInput {
@@ -50,13 +50,7 @@ function foreignField(editor: Editor, target: EventTarget | null): boolean {
 }
 
 function selectRows(editor: Editor, indices: number[]): void {
-    const { selection } = editor.state;
-    if (!selection.empty) {
-        editor.commands.setTextSelection(selection.from);
-    }
-    if (!editor.isFocused) {
-        editor.view.dom.ownerDocument.getSelection()?.removeAllRanges();
-    }
+    clearCaret(editor);
     markSelected(editor, indices);
 }
 
@@ -146,12 +140,33 @@ function handleArrow(editor: Editor, range: RangeControls, event: KeyboardEvent)
     }
     const previous = range.current();
     const next = Math.max(0, Math.min(selectionRows(editor.state.doc).length - 1, (previous?.head ?? head) + delta));
+    hidePointer(editor);
     blockEls(editor)[next]?.scrollIntoView({ block: "nearest" });
     if (event.shiftKey) {
         range.expand(previous?.anchor ?? anchor, next);
         return true;
     }
     range.expand(next, next);
+    return true;
+}
+
+function openSelected(editor: Editor): boolean {
+    const indices = selectedIndices(editor);
+    if (indices.length === 0) {
+        return false;
+    }
+    const row = selectionRows(editor.state.doc)[indices[0]!];
+    if (!row) {
+        return false;
+    }
+    clearSelection(editor);
+    if (row.node.isTextblock) {
+        const pos = row.pos + row.node.nodeSize - 1;
+        const selection = TextSelection.near(editor.state.doc.resolve(pos));
+        editor.chain().focus().setTextSelection({ from: selection.from, to: selection.to }).run();
+        return true;
+    }
+    editor.chain().focus().setNodeSelection(row.pos).run();
     return true;
 }
 
@@ -196,6 +211,9 @@ function createSelectionInput(editor: Editor): SelectionInput {
         }
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             return handleArrow(editor, range, event);
+        }
+        if (event.key === "Enter") {
+            return openSelected(editor);
         }
         return (event.key === "Backspace" || event.key === "Delete") && deleteSelected(editor);
     };
