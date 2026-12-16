@@ -17,6 +17,7 @@ interface SlugRename {
 let manifest: ManifestEntry[] = [];
 let loadPromise: Promise<void> | null = null;
 let untitledCount = 0;
+let changed = false;
 const docs = new Map<string, JSONContent>();
 const listeners = new Set<() => void>();
 const autoSlugs = new Set<string>();
@@ -32,8 +33,11 @@ function draftMeta(): DraftMeta {
 }
 
 function persistMeta(): void {
+    changed = true;
     scheduleMetaSave(draftMeta());
 }
+
+const hasChanges = (): boolean => changed;
 
 function notify(): void {
     for (const listener of listeners) {
@@ -62,13 +66,15 @@ function getTitle(slug: string): string {
     return manifest.find((entry) => entry.slug === slug)?.title ?? slug;
 }
 
-function getDoc(slug: string): JSONContent | undefined {
-    return docs.get(slug);
-}
+const getDoc = (slug: string): JSONContent | undefined => docs.get(slug);
 
 function setDoc(slug: string, doc: JSONContent): void {
     docs.set(slug, doc);
     scheduleDocSave(slug, doc);
+    if (!changed) {
+        changed = true;
+        notify();
+    }
 }
 
 function resolveSlug(slug: string): string {
@@ -96,9 +102,7 @@ function uniqueSlugFor(base: string, current: string): string {
     return candidate;
 }
 
-function hasDoc(slug: string): boolean {
-    return docs.has(slug);
-}
+const hasDoc = (slug: string): boolean => docs.has(slug);
 
 function updateDocIfChanged(key: string, value: JSONContent, rename: SlugRename): void {
     const next = replaceSubpageSlug(value, rename.from, rename.to);
@@ -240,6 +244,7 @@ async function hydrate(): Promise<void> {
     for (const [slug, doc] of savedDocs) {
         docs.set(slug, doc);
     }
+    changed = meta !== null || savedDocs.length > 0;
     if (meta === null) {
         manifest = serverManifest;
     } else {
@@ -248,12 +253,7 @@ async function hydrate(): Promise<void> {
     notify();
 }
 
-function ensureLoaded(): Promise<void> {
-    if (!loadPromise) {
-        loadPromise = hydrate();
-    }
-    return loadPromise;
-}
+const ensureLoaded = (): Promise<void> => (loadPromise ??= hydrate());
 
 async function fetchDoc(slug: string): Promise<JSONContent | null> {
     const response = await fetch(`/pages/${slug}.json`).catch(() => null);
@@ -281,6 +281,7 @@ export {
     setManifest,
     getTitle,
     getDoc,
+    hasChanges,
     setDoc,
     setTitle,
     flushAutoSlug,

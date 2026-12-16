@@ -64,6 +64,35 @@ test("reload restores edited docs and manifest from drafts", async () => {
     expect(second.getTitle("home")).toBe("Hello");
     expect(second.getManifest().map((item) => item.slug)).toEqual(["home", entry.slug]);
     expect(second.getDoc(entry.slug)).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(second.hasChanges()).toBe(true);
+});
+
+test("hasChanges turns on after an edit and off when drafts are cleared", async () => {
+    const backend = memoryBackend();
+    setBackend(backend);
+    mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
+    const first = await freshStore();
+    await first.ensureLoaded();
+
+    expect(first.hasChanges()).toBe(false);
+
+    let notifications = 0;
+    first.subscribe(() => {
+        notifications += 1;
+    });
+    first.setDoc("home", { type: "doc", content: [] });
+    first.setDoc("home", { type: "doc", content: [{ type: "paragraph" }] });
+
+    expect(first.hasChanges()).toBe(true);
+    expect(notifications).toBe(1);
+
+    await first.flushDrafts();
+    await first.clearDraft();
+    mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
+    const second = await freshStore();
+    await second.ensureLoaded();
+
+    expect(second.hasChanges()).toBe(false);
 });
 
 test("hydrated draft docs load without a network request", async () => {

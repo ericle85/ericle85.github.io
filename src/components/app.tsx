@@ -11,11 +11,13 @@ import {
 import { breadcrumbTrail } from "../lib/nav";
 import { navigate, replaceUrl, useSlug } from "../lib/router";
 import {
+    clearDraft,
     ensureLoaded,
     flushAutoSlug,
     flushDrafts,
     getDoc,
     getManifest,
+    hasChanges,
     loadDoc,
     previewSlug,
     resolveSlug,
@@ -127,6 +129,17 @@ function EditButton({ editing, onToggle }: { editing: boolean; onToggle: () => v
         </button>
     );
 }
+async function restoreAll(): Promise<void> {
+    await clearDraft();
+    globalThis.location.reload();
+}
+function RestoreButton(): ReactElement {
+    return (
+        <button className="restore-btn" type="button" onClick={restoreAll} aria-label="restore all pages">
+            Restore all pages
+        </button>
+    );
+}
 function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     navigate("home");
@@ -174,6 +187,7 @@ export default function App(): ReactElement {
     const routeSlug = useSlug();
     const slug = resolveSlug(routeSlug);
     const manifest = useSyncExternalStore(subscribe, getManifest);
+    const changed = useSyncExternalStore(subscribe, hasChanges);
     const [page, setPage] = useState<PageState | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -223,6 +237,7 @@ export default function App(): ReactElement {
     return (
         <div className="app">
             <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
+            {editing && changed && <RestoreButton />}
             <Breadcrumbs trail={trail} />
             {body}
         </div>

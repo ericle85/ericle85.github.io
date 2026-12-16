@@ -69,6 +69,24 @@ body {
     opacity: 1;
 }
 
+.restore-btn {
+    position: fixed;
+    top: 42px;
+    right: 14px;
+    border: none;
+    background: none;
+    font-size: 12px;
+    color: #9b9a97;
+    cursor: pointer;
+    opacity: 0.7;
+    user-select: none;
+}
+
+.restore-btn:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+
 .page-title {
     display: block;
     box-sizing: border-box;
