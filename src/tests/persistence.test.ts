@@ -1,0 +1,110 @@
+import { afterEach, expect, test } from "bun:test";
+import { type Backend, setBackend } from "../lib/persistence";
+import type * as storeModule from "../lib/store";
+
+type Store = typeof storeModule;
+
+const realFetch = globalThis.fetch;
+
+function routeResponse(key: string, routes: Record<string, unknown>): Response {
+    if (!(key in routes)) {
+        return new Response(null, { status: 404 });
+    }
+    return Response.json(routes[key], { status: 200 });
+}
+
+function mockFetch(routes: Record<string, unknown>): void {
+    globalThis.fetch = (async (input: RequestInfo | URL) => routeResponse(String(input), routes)) as typeof fetch;
+}
+
+async function backendSet(data: Map<string, unknown>, key: string, value: unknown): Promise<void> {
+    data.set(key, value);
+}
+
+async function backendDelete(data: Map<string, unknown>, key: string): Promise<void> {
+    data.delete(key);
+}
+
+function memoryBackend(): Backend {
+    const data = new Map<string, unknown>();
+    return {
+        get: async (key) => data.get(key) ?? null,
+        set: (key, value) => backendSet(data, key, value),
+        delete: (key) => backendDelete(data, key),
+        keys: async () => [...data.keys()],
+    };
+}
+
+async function freshStore(): Promise<Store> {
+    return (await import(`../lib/store.ts?persist=${Math.random()}`)) as Store;
+}
+
+afterEach(() => {
+    globalThis.fetch = realFetch;
+    setBackend(null);
+});
+
+test("reload restores edited docs and manifest from drafts", async () => {
+    const backend = memoryBackend();
+    setBackend(backend);
+    mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
+    const first = await freshStore();
+    await first.ensureLoaded();
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "draft" }] }] };
+    first.setDoc("home", doc);
+    first.setTitle("home", "Hello");
+    const entry = first.addPage("home");
+    await first.flushDrafts();
+
+    mockFetch({ "/pages/index.json": [] });
+    const second = await freshStore();
+    await second.ensureLoaded();
+
+    expect(second.getDoc("home")).toEqual(doc);
+    expect(second.getTitle("home")).toBe("Hello");
+    expect(second.getManifest().map((item) => item.slug)).toEqual(["home", entry.slug]);
+    expect(second.getDoc(entry.slug)).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+});
+
+test("hydrated draft docs load without a network request", async () => {
+    const backend = memoryBackend();
+    setBackend(backend);
+    mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
+    const first = await freshStore();
+    await first.ensureLoaded();
+    first.setDoc("home", { type: "doc", content: [] });
+    await first.flushDrafts();
+
+    mockFetch({});
+    const second = await freshStore();
+    await second.ensureLoaded();
+
+    expect(await second.loadDoc("home")).toBe(true);
+    expect(second.getDoc("home")).toEqual({ type: "doc", content: [] });
+});
+
+test("clearDraft removes one doc draft or all drafts", async () => {
+    const backend = memoryBackend();
+    setBackend(backend);
+    mockFetch({ "/pages/index.json": [] });
+    const first = await freshStore();
+    await first.ensureLoaded();
+    first.setDoc("about", { type: "doc", content: [] });
+    first.setTitle("about", "About");
+    await first.flushDrafts();
+
+    await first.clearDraft("about");
+    mockFetch({ "/pages/index.json": [] });
+    const second = await freshStore();
+    await second.ensureLoaded();
+
+    expect(second.hasDoc("about")).toBe(false);
+    expect(second.getTitle("about")).toBe("About");
+
+    await second.clearDraft();
+    mockFetch({ "/pages/index.json": [] });
+    const third = await freshStore();
+    await third.ensureLoaded();
+
+    expect(third.getTitle("about")).toBe("about");
+});

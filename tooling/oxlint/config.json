@@ -40,6 +40,7 @@
         "node/no-sync": "off",
         "oxc/no-async-await": "off",
         "oxc/no-optional-chaining": "error",
+        "promise/avoid-new": "off",
         "typescript/explicit-function-return-type": "off",
         "typescript/explicit-member-accessibility": "off",
         "typescript/no-non-null-assertion": "off",

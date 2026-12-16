@@ -1,10 +1,18 @@
 import type { JSONContent } from "@tiptap/core";
 import type { ManifestEntry } from "./nav";
+import { type DraftMeta, loadDocs, loadMeta } from "./persistence";
+import { clearDraft as clearDocDraft, forgetPendingDoc, scheduleDocSave, scheduleMetaSave } from "./draft-cache";
+import { renameEntry, replaceSubpageSlug, resolveSlugIn, retitleEntry, slugify } from "./slugs";
 
 const EMPTY_DOC: JSONContent = {
     type: "doc",
     content: [{ type: "paragraph" }],
 };
+
+interface SlugRename {
+    from: string;
+    to: string;
+}
 
 let manifest: ManifestEntry[] = [];
 let loadPromise: Promise<void> | null = null;
@@ -13,6 +21,19 @@ const docs = new Map<string, JSONContent>();
 const listeners = new Set<() => void>();
 const autoSlugs = new Set<string>();
 const slugAliases = new Map<string, string>();
+
+function draftMeta(): DraftMeta {
+    return {
+        manifest,
+        autoSlugs: [...autoSlugs],
+        slugAliases: [...slugAliases],
+        untitledCount,
+    };
+}
+
+function persistMeta(): void {
+    scheduleMetaSave(draftMeta());
+}
 
 function notify(): void {
     for (const listener of listeners) {
@@ -33,6 +54,7 @@ function getManifest(): ManifestEntry[] {
 
 function setManifest(entries: ManifestEntry[]): void {
     manifest = entries;
+    persistMeta();
     notify();
 }
 
@@ -46,22 +68,11 @@ function getDoc(slug: string): JSONContent | undefined {
 
 function setDoc(slug: string, doc: JSONContent): void {
     docs.set(slug, doc);
-}
-
-function slugify(title: string): string {
-    return title
-        .trim()
-        .toLowerCase()
-        .replaceAll(/[^a-z0-9]+/gu, "-")
-        .replaceAll(/^-+|-+$/gu, "");
+    scheduleDocSave(slug, doc);
 }
 
 function resolveSlug(slug: string): string {
-    let current = slug;
-    while (slugAliases.has(current)) {
-        current = slugAliases.get(current)!;
-    }
-    return current;
+    return resolveSlugIn(slugAliases, slug);
 }
 
 function wasRenamed(from: string, to: string): boolean {
@@ -89,31 +100,28 @@ function hasDoc(slug: string): boolean {
     return docs.has(slug);
 }
 
-function replaceSubpageSlug(node: JSONContent, from: string, to: string): JSONContent {
-    if (node.type === "subpage" && node.attrs?.slug === from) {
-        return { ...node, attrs: { ...node.attrs, slug: to } };
+function updateDocIfChanged(key: string, value: JSONContent, rename: SlugRename): void {
+    const next = replaceSubpageSlug(value, rename.from, rename.to);
+    if (next === value) {
+        return;
     }
-    if (!node.content) {
-        return node;
-    }
-    return { ...node, content: node.content.map((child) => replaceSubpageSlug(child, from, to)) };
+    docs.set(key, next);
+    scheduleDocSave(key, next);
 }
 
-function renameEntry(entry: ManifestEntry, from: string, to: string): ManifestEntry {
-    if (entry.slug === from) {
-        return { ...entry, slug: to };
+function applySlugToDocs(rename: SlugRename): void {
+    for (const [key, value] of docs) {
+        updateDocIfChanged(key, value, rename);
     }
-    if (entry.parent === from) {
-        return { ...entry, parent: to };
-    }
-    return entry;
 }
 
-function retitleEntry(entry: ManifestEntry, slug: string, title: string): ManifestEntry {
-    if (entry.slug !== slug) {
-        return entry;
+function moveDocDraft(moved: JSONContent | undefined, slug: string, target: string): void {
+    if (!moved) {
+        return;
     }
-    return { ...entry, title };
+    forgetPendingDoc(slug);
+    scheduleDocSave(target, moved);
+    clearDocDraft(slug);
 }
 
 function renamePage(slug: string, title: string): string {
@@ -126,26 +134,30 @@ function renamePage(slug: string, title: string): string {
         return slug;
     }
     manifest = manifest.map((entry) => renameEntry(entry, slug, target));
-    if (hasDoc(slug)) {
-        docs.set(target, docs.get(slug)!);
+    const moved = docs.get(slug);
+    moveDocDraft(moved, slug, target);
+    if (moved) {
+        docs.set(target, moved);
         docs.delete(slug);
     }
-    for (const [key, value] of docs) {
-        docs.set(key, replaceSubpageSlug(value, slug, target));
-    }
+    const rename = { from: slug, to: target };
+    applySlugToDocs(rename);
     autoSlugs.delete(slug);
     autoSlugs.add(target);
     slugAliases.set(slug, target);
+    persistMeta();
     return target;
 }
 
 function setTitle(slug: string, title: string): void {
     if (!manifest.some((entry) => entry.slug === slug)) {
         manifest = [...manifest, { slug, title, parent: null }];
+        persistMeta();
         notify();
         return;
     }
     manifest = manifest.map((entry) => retitleEntry(entry, slug, title));
+    persistMeta();
     notify();
 }
 
@@ -192,8 +204,11 @@ function addPage(parent: string | null): ManifestEntry {
     const slug = nextUntitledSlug();
     const entry: ManifestEntry = { slug, title: "Untitled", parent };
     manifest = [...manifest, entry];
-    docs.set(slug, structuredClone(EMPTY_DOC));
+    const doc = structuredClone(EMPTY_DOC);
+    docs.set(slug, doc);
+    scheduleDocSave(slug, doc);
     autoSlugs.add(slug);
+    persistMeta();
     notify();
     return entry;
 }
@@ -206,14 +221,36 @@ async function fetchManifest(): Promise<ManifestEntry[]> {
     return (await response.json().catch(() => null)) ?? [];
 }
 
-async function loadManifest(): Promise<void> {
-    manifest = await fetchManifest();
+function applyDraftMeta(meta: DraftMeta): void {
+    const { manifest: entries, autoSlugs: draftAutoSlugs, slugAliases: draftAliases, untitledCount: count } = meta;
+    manifest = entries;
+    autoSlugs.clear();
+    for (const slug of draftAutoSlugs) {
+        autoSlugs.add(slug);
+    }
+    slugAliases.clear();
+    for (const [from, to] of draftAliases) {
+        slugAliases.set(from, to);
+    }
+    untitledCount = count;
+}
+
+async function hydrate(): Promise<void> {
+    const [meta, savedDocs, serverManifest] = await Promise.all([loadMeta(), loadDocs(), fetchManifest()]);
+    for (const [slug, doc] of savedDocs) {
+        docs.set(slug, doc);
+    }
+    if (meta === null) {
+        manifest = serverManifest;
+    } else {
+        applyDraftMeta(meta);
+    }
     notify();
 }
 
 function ensureLoaded(): Promise<void> {
     if (!loadPromise) {
-        loadPromise = loadManifest();
+        loadPromise = hydrate();
     }
     return loadPromise;
 }
@@ -255,3 +292,4 @@ export {
     ensureLoaded,
     loadDoc,
 };
+export { flushDrafts, clearDraft } from "./draft-cache";

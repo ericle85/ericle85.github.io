@@ -13,6 +13,7 @@ import { navigate, replaceUrl, useSlug } from "../lib/router";
 import {
     ensureLoaded,
     flushAutoSlug,
+    flushDrafts,
     getDoc,
     getManifest,
     loadDoc,
@@ -154,6 +155,29 @@ function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor |
     }
 }
 
+function handlePageSelectAll(event: KeyboardEvent, container: HTMLElement | null): boolean {
+    if (!container) {
+        return false;
+    }
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "a") {
+        return false;
+    }
+    const { target } = event;
+    if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable]")) {
+        return false;
+    }
+    const selection = globalThis.getSelection();
+    if (!selection) {
+        return false;
+    }
+    event.preventDefault();
+    const range = container.ownerDocument.createRange();
+    range.selectNodeContents(container);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+}
+
 function attachKeydownHandler(
     editing: boolean,
     editorRef: RefObject<Editor | null>,
@@ -240,6 +264,7 @@ export default function App(): ReactElement {
     const [notFound, setNotFound] = useState(false);
     const [editing, setEditing] = useState(false);
     const editorRef = useRef<Editor | null>(null);
+    const contentRef = useRef<HTMLDivElement | null>(null);
     const previousSlug = useRef(slug);
 
     useEffect(() => {
@@ -250,6 +275,7 @@ export default function App(): ReactElement {
         return () => {
             state.cancelled = true;
             flushAutoSlug(slug);
+            flushDrafts();
         };
     }, [slug]);
 
@@ -273,6 +299,17 @@ export default function App(): ReactElement {
         return () => detach?.();
     }, [editing]);
 
+    useEffect(() => {
+        if (editing) {
+            return;
+        }
+        const onKeyDown = (event: KeyboardEvent) => {
+            handlePageSelectAll(event, contentRef.current);
+        };
+        globalThis.addEventListener("keydown", onKeyDown, true);
+        return () => globalThis.removeEventListener("keydown", onKeyDown, true);
+    }, [editing]);
+
     const handleDocChange = (doc: JSONContent) => {
         const target = resolveSlug(slug);
         setDoc(target, doc);
@@ -288,9 +325,11 @@ export default function App(): ReactElement {
         <div className="app">
             <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
             <Breadcrumbs trail={trail} />
-            {body}
+            <div className="page-content" ref={contentRef}>
+                {body}
+            </div>
         </div>
     );
 }
 
-export { handleSubpageMousedown };
+export { handlePageSelectAll, handleSubpageMousedown };
