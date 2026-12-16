@@ -4,13 +4,11 @@ import { navigate } from "../lib/router";
 
 interface BreadcrumbsProps {
     trail: ManifestEntry[];
-    slug: string;
 }
 
 interface CrumbProps {
     entry: ManifestEntry;
     last: boolean;
-    slug: string;
 }
 
 function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string) {
@@ -18,31 +16,36 @@ function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string) 
     navigate(slug);
 }
 
-function Crumb({ entry, last, slug }: CrumbProps): ReactElement {
+function Crumb({ entry, last }: CrumbProps): ReactElement {
     if (last) {
         return <span aria-current="page">{entry.title}</span>;
     }
     return (
-        <a href={`/${entry.slug}`} onClick={(event) => crumbNavigate(event, slug)}>
+        <a href={`/${entry.slug}`} onClick={(event) => crumbNavigate(event, entry.slug)}>
             {entry.title}
         </a>
     );
 }
 
-function breadcrumbItems(trail: ManifestEntry[], slug: string): ReactElement[] {
+function breadcrumbItems(trail: ManifestEntry[]): ReactElement[] {
     return trail.flatMap((entry, index) => {
-        const crumb = <Crumb key={entry.slug} entry={entry} last={index === trail.length - 1} slug={slug} />;
+        const crumb = <Crumb key={entry.slug} entry={entry} last={index === trail.length - 1} />;
         if (index === 0) {
             return [crumb];
         }
-        return [<span key={`sep-${index}`} className="sep">/</span>, crumb];
+        return [
+            <span key={`sep-${index}`} className="sep">
+                /
+            </span>,
+            crumb,
+        ];
     });
 }
 
-function Breadcrumbs({ trail, slug }: BreadcrumbsProps): ReactElement {
+function Breadcrumbs({ trail }: BreadcrumbsProps): ReactElement {
     return (
         <nav className="breadcrumbs" aria-label="breadcrumbs">
-            {breadcrumbItems(trail, slug)}
+            {breadcrumbItems(trail)}
         </nav>
     );
 }

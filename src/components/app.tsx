@@ -275,7 +275,7 @@ export default function App(): ReactElement {
     return (
         <div className="app">
             <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
-            <Breadcrumbs trail={trail} slug={slug} />
+            <Breadcrumbs trail={trail} />
             {body}
         </div>
     );
