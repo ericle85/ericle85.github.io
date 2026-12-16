@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { moveSelected, nestedDropFor, selectedDropIndex, type SelectionDrop } from "../editor/block-selection";
+import { showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
 import { ownRowRect, selectionRows } from "../editor/selection-rows";
 import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
 import { collectElements, pairUnits, resolveDrop, type Drop, type Unit, unitDescriptors } from "./drag-handle-drop";
@@ -64,30 +65,6 @@ function showHandle(state: HandleState, block: HTMLElement | undefined): void {
     state.hovered = block;
 }
 
-function indicatorTop(slot: number, rect: DOMRect, mids: number[]): number {
-    if (slot === 0) {
-        return rect.top;
-    }
-    if (slot >= mids.length + 1) {
-        return rect.bottom;
-    }
-    return mids[slot - 1] ?? rect.top;
-}
-
-function showIndicator(state: HandleState, slot: number): void {
-    const us = unitsOf(state);
-    const unit = us[Math.min(slot, us.length - 1)] ?? null;
-    if (!unit) {
-        return;
-    }
-    const rect = unit.el.getBoundingClientRect();
-    const top = indicatorTop(slot, rect, boundariesOf(us));
-    state.indicator.style.left = `${rect.left}px`;
-    state.indicator.style.width = `${rect.width}px`;
-    state.indicator.style.top = `${top}px`;
-    state.indicator.style.display = "block";
-}
-
 function sourceIndex(state: HandleState): number {
     const pos = unitsOf(state)[state.dragFrom]?.pos;
     return selectionRows(state.editor.state.doc).findIndex((row) => row.pos === pos);
@@ -108,15 +85,13 @@ function updateIndicator(state: HandleState, slot: number, event: MouseEvent): v
         state.indicator.style.display = "none";
         return;
     }
-    if (nested) {
-        state.indicator.style.left = `${nested.left}px`;
-        state.indicator.style.width = `${nested.width}px`;
-        state.indicator.style.top = `${nested.y}px`;
-        state.indicator.style.display = "block";
-        return;
-    }
-    if (copy || resolveDrop(unitsOf(state), state.dragFrom, slot)) {
-        showIndicator(state, slot);
+    const units = unitsOf(state);
+    if (nested || copy || resolveDrop(units, state.dragFrom, slot)) {
+        showDropLine(
+            state.indicator,
+            units.map((unit) => unit.el),
+            drop,
+        );
         return;
     }
     state.indicator.style.display = "none";
@@ -178,11 +153,10 @@ function handleDocMouseMove(state: HandleState, event: MouseEvent): void {
         return;
     }
     state.dragMoved = true;
-    const centers = unitsOf(state).map(({ el }) => {
-        const { top, bottom } = el.getBoundingClientRect();
-        return (top + bottom) / 2;
-    });
-    state.dragSlot = slotForY(centers, event.clientY);
+    state.dragSlot = dropSlotAtY(
+        unitsOf(state).map((unit) => unit.el),
+        event.clientY,
+    );
     updateIndicator(state, state.dragSlot, event);
     state.moveGhost?.(event);
 }
@@ -206,23 +180,27 @@ function applyDrop(editor: Editor, unit: Unit, drop: Drop): void {
     moveBlockMergingLists(editor, unit.docIndex, drop.to);
 }
 
-function handleDocMouseUp(state: HandleState, event: MouseEvent): void {
+function resetDrag(state: HandleState, unit: Unit | undefined): void {
     state.groupDragging = false;
-    if (state.dragFrom < 0) {
-        return;
-    }
-    const us = unitsOf(state);
-    const { dragFrom: from, dragSlot: slot } = state;
-    const special = specialDrop(state, event);
-    const index = sourceIndex(state);
-    const { dragMoved } = state;
-    us[from]?.el.classList.remove("dragging");
+    unit?.el.classList.remove("dragging");
     state.indicator.style.display = "none";
     state.ghost.style.display = "none";
     state.moveGhost = null;
     state.dragFrom = -1;
     state.dragSlot = -1;
     state.dragMoved = false;
+}
+
+function handleDocMouseUp(state: HandleState, event: MouseEvent): void {
+    state.groupDragging = false;
+    if (state.dragFrom < 0) {
+        return;
+    }
+    const us = unitsOf(state);
+    const { dragFrom: from, dragSlot: slot, dragMoved } = state;
+    const special = specialDrop(state, event);
+    const index = sourceIndex(state);
+    resetDrag(state, us[from]);
     if (dragMoved && index >= 0 && (special.copy || special.nested)) {
         moveSelected(state.editor, [index], special);
         return;
@@ -273,6 +251,17 @@ function registerDragHandle(editor: Editor, grabSelected?: GrabSelected): () => 
         }
     };
     const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && state.groupDragging) {
+            state.groupDragging = false;
+            return;
+        }
+        if (event.key === "Escape" && state.dragFrom >= 0) {
+            scroll.stop();
+            resetDrag(state, unitsOf(state)[state.dragFrom]);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (state.dragFrom < 0 && event.key.startsWith("Arrow")) {
             hideHandle(state);
         }
@@ -282,11 +271,12 @@ function registerDragHandle(editor: Editor, grabSelected?: GrabSelected): () => 
     document.addEventListener("mousemove", onDocMouseMove);
     document.addEventListener("mouseup", onDocMouseUp);
     editor.on("update", onDocUpdate);
-    document.addEventListener("keydown", onKeyDown, true);
+    const keys = document.defaultView;
+    keys?.addEventListener("keydown", onKeyDown, true);
     return () => {
         scroll.stop();
         editor.off("update", onDocUpdate);
-        document.removeEventListener("keydown", onKeyDown, true);
+        keys?.removeEventListener("keydown", onKeyDown, true);
         document.removeEventListener("mousemove", onMouseMove);
         state.handle.removeEventListener("mousedown", onMouseDown);
         document.removeEventListener("mousemove", onDocMouseMove);

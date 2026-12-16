@@ -8,6 +8,7 @@ import {
     edgeScrollAction,
     selectAllBlocksAction,
 } from "./replay-nested-drag";
+import { cancelDragWithEscapeAction, escapeOutsideAction, selectionInputAction } from "./replay-selection-input";
 import type { PerformContext, Point } from "./replay-types";
 
 async function center(browser: Browser, selector: string): Promise<Point> {
@@ -127,10 +128,6 @@ const dragSelectedScript = `(() => {
     };
 })()`;
 
-async function reloadAction({ browser }: PerformContext): Promise<void> {
-    await browser.navigate(String(await browser.eval("location.href")));
-}
-
 async function forwardAction({ browser }: PerformContext): Promise<void> {
     await browser.eval("history.forward()");
 }
@@ -236,13 +233,14 @@ const opActions: Record<string, OpAction> = {
     initNested: ({ browser, url }) => browser.navigate(`${url}/nested`),
     missing: ({ browser, url }) => browser.navigate(`${url}/missing`),
     direct: ({ browser, url }) => browser.navigate(`${url}/home/`),
-    reload: reloadAction,
+    reload: async ({ browser }) => browser.navigate(String(await browser.eval("location.href"))),
     deleteBetween: deleteBetweenAction,
     splitListDrag: splitListDragAction,
     mergeDrag: ({ browser }) => drag({ browser, source: `${editor} > p`, target: `${editor} > ol`, moves: true }),
     tryEditMissing: ({ browser }) => browser.click(edit),
     toggle: ({ browser }) => browser.click(edit),
     escape: ({ browser }) => browser.press("Escape"),
+    escapeOutside: escapeOutsideAction,
     focusTitle: ({ browser }) => browser.click(title),
     clearTitle: renameAction,
     rename: renameAction,
@@ -279,6 +277,8 @@ const opActions: Record<string, OpAction> = {
     outdent: ({ browser }) => pressAt(browser, `${list} li li > p`, "Shift-Tab"),
     rectSelect: rectSelectAction,
     selectAllBlocks: selectAllBlocksAction,
+    selectionInput: selectionInputAction,
+    cancelDragWithEscape: cancelDragWithEscapeAction,
     dragSelected: dragSelectedAction,
     dragNestedChild: dragNestedChildAction,
     dropAtDepth: dropAtDepthAction,

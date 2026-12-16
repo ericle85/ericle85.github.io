@@ -125,11 +125,7 @@ function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
     indentText(editor);
 }
 
-function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor | null>, exitEditing: () => void) {
-    if (event.key === "Escape" && !isSlashMenuOpen()) {
-        exitEditing();
-        return;
-    }
+function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor | null>) {
     if (event.key !== "Tab") {
         return;
     }
@@ -154,9 +150,18 @@ function attachKeydownHandler(
     if (!editing) {
         return null;
     }
-    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editorRef, exitEditing);
+    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editorRef);
+    const onEscape = (event: KeyboardEvent) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !isSlashMenuOpen()) {
+            exitEditing();
+        }
+    };
     globalThis.addEventListener("keydown", onKeyDown, true);
-    return () => globalThis.removeEventListener("keydown", onKeyDown, true);
+    globalThis.addEventListener("keydown", onEscape);
+    return () => {
+        globalThis.removeEventListener("keydown", onKeyDown, true);
+        globalThis.removeEventListener("keydown", onEscape);
+    };
 }
 
 function editLabel(editing: boolean): string {

@@ -114,33 +114,6 @@ function clearDragging(editor: Editor): void {
     }
 }
 
-function selectAllBlocks(editor: Editor, event: KeyboardEvent): boolean {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "a") {
-        return false;
-    }
-    const { target } = event;
-    const root = editor.view.dom;
-    if (
-        target instanceof HTMLElement &&
-        target !== root &&
-        target.closest("input, textarea, select, [contenteditable]")
-    ) {
-        return false;
-    }
-    const { doc, selection } = editor.state;
-    if (!selection.empty) {
-        editor.commands.setTextSelection(selection.from);
-    }
-    if (target !== root) {
-        root.ownerDocument.getSelection()?.removeAllRanges();
-    }
-    markSelected(
-        editor,
-        selectionRows(doc).map((_, index) => index),
-    );
-    return true;
-}
-
 function deleteSelected(editor: Editor): boolean {
     const indices = selectedIndices(editor);
     if (indices.length === 0) {
@@ -156,14 +129,6 @@ function deleteSelected(editor: Editor): boolean {
     });
     editor.commands.focus();
     return true;
-}
-
-function handleBlockSelectionKey(editor: Editor, event: KeyboardEvent): void {
-    const deletes = event.key === "Backspace" || event.key === "Delete";
-    if (selectAllBlocks(editor, event) || (deletes && deleteSelected(editor))) {
-        event.preventDefault();
-        event.stopPropagation();
-    }
 }
 
 interface SelectionDrop {
@@ -234,12 +199,13 @@ export {
     blockEls,
     clearDragging,
     clearSelection,
+    deleteSelected,
     dragIndices,
-    handleBlockSelectionKey,
     markDragging,
     markSelected,
     moveSelected,
     nestedDropFor,
     selectedDropIndex,
+    selectedIndices,
     type SelectionDrop,
 };

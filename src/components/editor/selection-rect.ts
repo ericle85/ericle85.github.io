@@ -8,21 +8,23 @@ import {
     clearDragging,
     clearSelection,
     dragIndices,
-    handleBlockSelectionKey,
     markDragging,
     markSelected,
     moveSelected,
     nestedDropFor,
     selectedDropIndex,
+    selectedIndices,
     type SelectionDrop,
 } from "./block-selection";
-import { dragBox, highlight, intersecting } from "./selection-rect-geometry";
+import { dragBox, highlight, intersecting, showDropLine, slotForY } from "./selection-rect-geometry";
+import { createSelectionInput, type SelectionInput } from "./selection-input";
 
 interface DragState {
     startX: number;
     startY: number;
     dragging: boolean;
     moved: boolean;
+    before: number[];
     blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; doc: PMNode } | null;
 }
 
@@ -31,6 +33,7 @@ interface RectContext {
     rect: HTMLElement;
     indicator: HTMLElement;
     scroll: DragScroll;
+    input: SelectionInput;
     state: DragState;
     onMove: (event: Event) => void;
     onUp: (event: Event) => void;
@@ -57,21 +60,6 @@ function swallowClick(event: Event): void {
     event.stopPropagation();
 }
 
-function boundaries(els: HTMLElement[]): number[] {
-    return els.slice(1).map((el, i) => (els[i]!.getBoundingClientRect().bottom + el.getBoundingClientRect().top) / 2);
-}
-
-function slotForY(els: HTMLElement[], y: number): number {
-    const idx = els.findIndex((el) => {
-        const { top, bottom } = el.getBoundingClientRect();
-        return y <= (top + bottom) / 2;
-    });
-    if (idx === -1) {
-        return els.length;
-    }
-    return idx;
-}
-
 function selectionDrop(ctx: RectContext, els: HTMLElement[], event: MouseEvent): SelectionDrop {
     const drag = ctx.state.blockDrag;
     const drop: SelectionDrop = { slot: slotForY(els, event.clientY), nested: null, copy: event.altKey };
@@ -82,25 +70,12 @@ function selectionDrop(ctx: RectContext, els: HTMLElement[], event: MouseEvent):
 }
 
 function showIndicator(ctx: RectContext, els: HTMLElement[], drop: SelectionDrop): void {
-    const { slot, nested } = drop;
-    const unit = els[Math.min(slot, els.length - 1)] ?? null;
     const drag = ctx.state.blockDrag;
-    if (!unit || drag?.doc !== ctx.editor.state.doc || selectedDropIndex(ctx.editor, drag.indices, drop) === null) {
+    if (drag?.doc !== ctx.editor.state.doc || selectedDropIndex(ctx.editor, drag.indices, drop) === null) {
         ctx.indicator.style.display = "none";
         return;
     }
-    const rect = unit.getBoundingClientRect();
-    const mids = boundaries(els);
-    let { top } = rect;
-    if (slot >= els.length) {
-        top = rect.bottom;
-    } else if (slot > 0) {
-        top = mids[slot - 1] ?? rect.top;
-    }
-    ctx.indicator.style.left = `${nested?.left ?? rect.left}px`;
-    ctx.indicator.style.width = `${nested?.width ?? rect.width}px`;
-    ctx.indicator.style.top = `${nested?.y ?? top}px`;
-    ctx.indicator.style.display = "block";
+    showDropLine(ctx.indicator, els, drop);
 }
 
 function finishBlockDrag(ctx: RectContext, drag: NonNullable<DragState["blockDrag"]>, event: MouseEvent): void {
@@ -152,32 +127,35 @@ function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     highlight(ctx.editor, ctx.rect, dragBox(state.startX, state.startY, event));
 }
 
-function onMouseUp(ctx: RectContext, event: MouseEvent): void {
+function endRectDrag(ctx: RectContext): void {
     ctx.scroll.stop();
     document.removeEventListener("mousemove", ctx.onMove);
     document.removeEventListener("mouseup", ctx.onUp);
     ctx.rect.style.display = "none";
+    ctx.indicator.style.display = "none";
+    ctx.state.dragging = false;
+    ctx.state.blockDrag?.ghost.remove();
+    ctx.state.blockDrag = null;
+}
+
+function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     const { state } = ctx;
     if (!state.dragging) {
         return;
     }
-    state.dragging = false;
     const { blockDrag } = state;
-    blockDrag?.ghost.remove();
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
-        return;
     }
-    if (!state.moved) {
-        state.blockDrag = null;
+    if (state.moved && blockDrag) {
+        event.preventDefault();
+        finishBlockDrag(ctx, blockDrag, event);
+    }
+    endRectDrag(ctx);
+    if (!state.moved || blockDrag) {
         return;
     }
     event.preventDefault();
-    if (blockDrag) {
-        finishBlockDrag(ctx, blockDrag, event);
-        state.blockDrag = null;
-        return;
-    }
     if (!ctx.editor.state.selection.empty) {
         ctx.editor.commands.setTextSelection(ctx.editor.state.selection.from);
     }
@@ -192,6 +170,7 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
 function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState["blockDrag"]): void {
     const { state } = ctx;
     Object.assign(state, { startX: event.clientX, startY: event.clientY, dragging: true, moved: false, blockDrag });
+    state.before = selectedIndices(ctx.editor);
     document.addEventListener("mousemove", ctx.onMove);
     document.addEventListener("mouseup", ctx.onUp);
 }
@@ -217,6 +196,12 @@ function grabSelected(ctx: RectContext, event: MouseEvent, block: HTMLElement): 
 
 function onBlockDragDown(ctx: RectContext, event: MouseEvent): void {
     document.removeEventListener("click", swallowClick, true);
+    if (ctx.input.mouseDown(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        document.addEventListener("click", swallowClick, { capture: true, once: true });
+        return;
+    }
     const target = event.target as HTMLElement | null;
     const block = target?.closest<HTMLElement>(".selected-block");
     if (block && !target?.closest(".slash-menu")) {
@@ -247,15 +232,28 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     beginRectDrag(ctx, event, null);
 }
 
+function onSelectionKey(ctx: RectContext, event: KeyboardEvent): void {
+    if (event.key === "Escape" && ctx.state.dragging) {
+        endRectDrag(ctx);
+        clearDragging(ctx.editor);
+        markSelected(ctx.editor, ctx.state.before);
+    } else if (!ctx.input.keyDown(event)) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+}
+
 function registerSelectionRect(editor: Editor): SelectionRectControls {
     const rect = createOverlay("selection-rect");
     const indicator = createOverlay("drop-indicator");
-    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: null };
+    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: null, before: [] };
     const ctx: RectContext = {
         editor,
         rect,
         indicator,
         scroll: createDragScroll((event) => onMouseMove(ctx, event)),
+        input: createSelectionInput(editor),
         state,
         onMove: (event) => {
             onMouseMove(ctx, event as MouseEvent);
@@ -266,22 +264,19 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         onUp: (event) => onMouseUp(ctx, event as MouseEvent),
         onDown: (event) => onMouseDown(ctx, event as MouseEvent),
         onBlockDrag: (event) => onBlockDragDown(ctx, event as MouseEvent),
-        onKey: (event) => handleBlockSelectionKey(editor, event as KeyboardEvent),
+        onKey: (event) => onSelectionKey(ctx, event as KeyboardEvent),
     };
     document.addEventListener("mousedown", ctx.onBlockDrag, true);
     document.addEventListener("mousedown", ctx.onDown);
     document.addEventListener("keydown", ctx.onKey, true);
     const stop = () => {
-        ctx.scroll.stop();
+        endRectDrag(ctx);
         document.removeEventListener("click", swallowClick, true);
         document.removeEventListener("mousedown", ctx.onBlockDrag, true);
         document.removeEventListener("mousedown", ctx.onDown);
-        document.removeEventListener("mousemove", ctx.onMove);
-        document.removeEventListener("mouseup", ctx.onUp);
         document.removeEventListener("keydown", ctx.onKey, true);
         rect.remove();
         indicator.remove();
-        state.blockDrag?.ghost.remove();
         if (editor.isDestroyed) {
             return;
         }

@@ -27,6 +27,8 @@ const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
     Space: { key: " ", code: "Space", keyCode: 32, text: " " },
     ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
     ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+    "Shift-ArrowDown": { key: "ArrowDown", code: "ArrowDown", keyCode: 40, modifiers: 8 },
+    "Shift-ArrowUp": { key: "ArrowUp", code: "ArrowUp", keyCode: 38, modifiers: 8 },
     ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
     ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
     Tab: { key: "Tab", code: "Tab", keyCode: 9 },
@@ -39,7 +41,7 @@ interface Browser {
     eval: (expression: string) => Promise<unknown>;
     click: (selector: string, fx?: number, fy?: number) => Promise<void>;
     hover: (x: number, y: number, modifiers?: number) => Promise<void>;
-    mouseDown: (x: number, y: number) => Promise<void>;
+    mouseDown: (x: number, y: number, modifiers?: number) => Promise<void>;
     mouseUp: (x: number, y: number, modifiers?: number) => Promise<void>;
     type: (text: string) => Promise<void>;
     press: (key: string) => Promise<void>;
@@ -207,7 +209,7 @@ function buildBrowser(ctx: CdpCtx): Browser {
         eval: (expression: string) => evalJs(ctx, expression),
         click: (selector: string, fx = 0.5, fy = 0.5) => clickAt(ctx, { selector, fx, fy }),
         hover: (x, y, modifiers) => mouseCommand(ctx, "mouseMoved", { x, y, modifiers }),
-        mouseDown: (x: number, y: number) => mouseCommand(ctx, "mousePressed", { x, y }),
+        mouseDown: (x, y, modifiers) => mouseCommand(ctx, "mousePressed", { x, y, modifiers }),
         mouseUp: (x, y, modifiers) => mouseCommand(ctx, "mouseReleased", { x, y, modifiers }),
         type: (text: string) => insertText(ctx, text),
         press: (key: string) => pressKey(ctx, key),

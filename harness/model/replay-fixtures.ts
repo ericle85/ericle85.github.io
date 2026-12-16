@@ -168,6 +168,7 @@ const deleteOlTrace = join(import.meta.dir, "traces/delete-merge-olist.json");
 const rectSelectTrace = join(import.meta.dir, "traces/rect-select.json");
 const dragReorderTrace = join(import.meta.dir, "traces/drag-reorder.json");
 const nestedSelectTrace = join(import.meta.dir, "traces/nested-select.json");
+const selectionInputTrace = join(import.meta.dir, "traces/selection-input.json");
 
 function quint(command: "test" | "run", args: string[]): void {
     const result = spawnSync(["quint", command, join(import.meta.dir, "page.qnt"), "--backend=typescript", ...args], {
@@ -225,6 +226,7 @@ function allFiles(generated: string[], dir: string | null): string[] {
         rectSelectTrace,
         dragReorderTrace,
         nestedSelectTrace,
+        selectionInputTrace,
     ];
 }
 

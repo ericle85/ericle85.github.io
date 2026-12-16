@@ -147,9 +147,17 @@ test("drag starting inside the editor selects blocks", () => {
     editor.destroy();
 });
 
-function pressSelectAll(target: HTMLElement): boolean {
-    const event = new KeyboardEvent("keydown", { key: "a", metaKey: true, bubbles: true, cancelable: true });
+function key(target: HTMLElement, keyName: string, modifiers: KeyboardEventInit = {}): boolean {
+    const event = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true, ...modifiers });
     return target.dispatchEvent(event);
+}
+
+function pressSelectAll(target: HTMLElement): boolean {
+    return key(target, "a", { metaKey: true });
+}
+
+function selectionTexts(target: HTMLElement): string[] {
+    return Array.from(target.querySelectorAll(".selected-block"), (block) => block.textContent);
 }
 
 test("a drag starting on unselected text does not start a selection rectangle", () => {
@@ -168,17 +176,104 @@ test("a drag starting on unselected text does not start a selection rectangle", 
     editor.destroy();
 });
 
-test("Command+A replaces the editor's text highlight with a block selection", () => {
+test("Command+A selects the current block first and all blocks the second time", () => {
     const editor = makeEditor();
     const { stop } = registerSelectionRect(editor);
     editor.view.dom.focus();
     editor.commands.setTextSelection({ from: 1, to: 5 });
     const allowedDefault = pressSelectAll(editor.view.dom);
-    const selected = editor.view.dom.querySelectorAll(":scope > .selected-block");
 
     expect(allowedDefault).toBe(false);
     expect(editor.state.selection.empty).toBe(true);
-    expect(Array.from(selected, (block) => block.textContent)).toEqual(["a", "b", "c"]);
+    expect(selectionTexts(editor.view.dom)).toEqual(["a"]);
+    expect(pressSelectAll(editor.view.dom)).toBe(false);
+    expect(selectionTexts(editor.view.dom)).toEqual(["a", "b", "c"]);
+
+    stop();
+    editor.destroy();
+});
+
+test("Escape selects the current block and then clears the selection", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    editor.view.dom.focus();
+    editor.commands.setTextSelection(4);
+
+    expect(key(editor.view.dom, "Escape")).toBe(false);
+    expect(selectionTexts(editor.view.dom)).toEqual(["b"]);
+    expect(key(editor.view.dom, "Escape")).toBe(false);
+    expect(selectionTexts(editor.view.dom)).toEqual([]);
+
+    stop();
+    editor.destroy();
+});
+
+test("Escape cancels an unfinished rectangle and restores its previous selection", () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const { stop } = registerSelectionRect(editor);
+    rectSelect(editor, 0, 10);
+    mouse({ type: "mousedown", x: 200, y: 25, target: domDocument.body });
+    mouse({ type: "mousemove", x: 50, y: 45, target: domDocument });
+
+    expect(selectionTexts(editor.view.dom)).toEqual(["b", "c"]);
+    expect(key(domDocument.body, "Escape")).toBe(false);
+    expect(selectionTexts(editor.view.dom)).toEqual(["a"]);
+    expect(domDocument.querySelector<HTMLElement>(".selection-rect")?.style.display).toBe("none");
+
+    mouse({ type: "mouseup", x: 50, y: 45, target: domDocument });
+    stop();
+    editor.destroy();
+});
+
+test("Shift-click ranges and Command+Shift-click toggles a block", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    editor.view.dom.focus();
+    editor.commands.setTextSelection(4);
+    const [first, middle, last] = [...editor.view.dom.children];
+    last!.dispatchEvent(new MouseEvent("mousedown", { shiftKey: true, bubbles: true, cancelable: true }));
+
+    expect(selectionTexts(editor.view.dom)).toEqual(["b", "c"]);
+
+    first!.dispatchEvent(new MouseEvent("mousedown", { shiftKey: true, bubbles: true, cancelable: true }));
+
+    expect(selectionTexts(editor.view.dom)).toEqual(["a", "b"]);
+
+    middle!.dispatchEvent(
+        new MouseEvent("mousedown", { metaKey: true, shiftKey: true, bubbles: true, cancelable: true }),
+    );
+
+    expect(selectionTexts(editor.view.dom)).toEqual(["a"]);
+
+    last!.dispatchEvent(
+        new MouseEvent("mousedown", { metaKey: true, shiftKey: true, bubbles: true, cancelable: true }),
+    );
+
+    expect(selectionTexts(editor.view.dom)).toEqual(["a", "c"]);
+
+    stop();
+    editor.destroy();
+});
+
+test("Shift+Arrow grows or shrinks a block range from its anchor", () => {
+    const editor = makeEditor();
+    const { stop } = registerSelectionRect(editor);
+    const root = editor.view.dom;
+    root.focus();
+    editor.commands.setTextSelection(4);
+    key(root, "Escape");
+    key(root, "ArrowDown", { shiftKey: true });
+
+    expect(selectionTexts(root)).toEqual(["b", "c"]);
+
+    key(root, "ArrowUp", { shiftKey: true });
+
+    expect(selectionTexts(root)).toEqual(["b"]);
+
+    key(root, "ArrowUp", { shiftKey: true });
+
+    expect(selectionTexts(root)).toEqual(["a", "b"]);
 
     stop();
     editor.destroy();

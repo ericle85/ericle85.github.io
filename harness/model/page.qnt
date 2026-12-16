@@ -70,7 +70,7 @@ module page {
   }
   action escape = all {
     s.editing,
-    change("escape", "", hideMenu(s).with("editing", not(closed)))
+    change(if (closed) "escapeOutside" else "escape", "", hideMenu(s).with("editing", not(closed)))
   }
 
   action rename = all {
