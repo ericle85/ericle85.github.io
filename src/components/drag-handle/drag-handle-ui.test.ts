@@ -75,6 +75,7 @@ test("drag handle hides when the user starts typing or presses an arrow key", ()
         const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
 
         mouse(editor.view.dom, "mousemove", 0);
+
         expect(handle?.style.display).toBe("block");
 
         editor.commands.insertContent("x");
@@ -82,6 +83,7 @@ test("drag handle hides when the user starts typing or presses an arrow key", ()
         expect(handle?.style.display).toBe("none");
 
         mouse(editor.view.dom, "mousemove", 0);
+
         expect(handle?.style.display).toBe("block");
 
         keydown(editor, "ArrowDown");
@@ -89,6 +91,7 @@ test("drag handle hides when the user starts typing or presses an arrow key", ()
         expect(handle?.style.display).toBe("none");
 
         mouse(editor.view.dom, "mousemove", 0);
+
         expect(handle?.style.display).toBe("block");
 
         keydown(editor, "a");
@@ -169,7 +172,9 @@ test("drag handle centers on short blocks like the divider instead of the line h
         mouse(editor.view.dom, "mousemove", 100);
 
         expect(handle?.style.display).toBe("block");
-        const center = Number.parseFloat(handle?.style.top ?? "") + (handle?.offsetHeight ?? 0) / 2;
+
+        const center = Number(handle?.style.top.replace("px", "") ?? "") + (handle?.offsetHeight ?? 0) / 2;
+
         expect(Math.abs(center - 100.5)).toBeLessThanOrEqual(1);
     } finally {
         cleanup?.();
