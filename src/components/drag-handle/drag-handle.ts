@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
 import { collectElements, pairUnits, resolveDrop, type Drop, type Unit, unitDescriptors } from "./drag-handle-drop";
 import { moveBlockMergingLists, moveListItem, moveListItemToNewList, splitListAt } from "./drag-handle-moves";
 
@@ -11,8 +12,7 @@ interface HandleState {
     groupDragging: boolean;
     dragSlot: number;
     hoverIndex: number;
-    grabDX: number;
-    grabDY: number;
+    moveGhost: MoveGhost | null;
 }
 
 function unitsOf(state: HandleState): Unit[] {
@@ -115,11 +115,6 @@ function updateIndicator(state: HandleState, slot: number): void {
     state.indicator.style.display = "none";
 }
 
-function moveGhost(state: HandleState, x: number, y: number): void {
-    state.ghost.style.left = `${x - state.grabDX}px`;
-    state.ghost.style.top = `${y - state.grabDY}px`;
-}
-
 function outsideEditor(rect: DOMRect, event: MouseEvent): boolean {
     return (
         event.clientX < rect.left - 40 ||
@@ -141,15 +136,6 @@ function handleMouseMove(state: HandleState, event: MouseEvent): void {
     showHandle(state, Math.min(slotAtY(state, event.clientY), unitsOf(state).length - 1));
 }
 
-function grabOffsetOf(state: HandleState, event: MouseEvent, unit: Unit): void {
-    const rect = unit.el.getBoundingClientRect();
-    state.grabDX = event.clientX - rect.left;
-    state.grabDY = event.clientY - rect.top;
-    state.ghost.style.width = `${rect.width}px`;
-    state.ghost.replaceChildren(unit.el.cloneNode(true));
-    unit.el.classList.add("dragging");
-}
-
 function handleMouseDown(state: HandleState, event: MouseEvent, grabSelected?: GrabSelected): void {
     const unit = unitsOf(state)[state.hoverIndex];
     if (event.button !== 0 || !unit) {
@@ -163,11 +149,11 @@ function handleMouseDown(state: HandleState, event: MouseEvent, grabSelected?: G
     event.preventDefault();
     state.dragFrom = state.hoverIndex;
     state.dragSlot = state.hoverIndex;
-    grabOffsetOf(state, event, unit);
+    state.moveGhost = liftGhost(state.ghost, [unit.el], event);
+    unit.el.classList.add("dragging");
     hideHandle(state);
     updateIndicator(state, state.dragSlot);
-    state.ghost.style.display = "block";
-    moveGhost(state, event.clientX, event.clientY);
+    state.moveGhost(event);
 }
 
 function handleDocMouseMove(state: HandleState, event: MouseEvent): void {
@@ -176,7 +162,7 @@ function handleDocMouseMove(state: HandleState, event: MouseEvent): void {
     }
     state.dragSlot = slotAtY(state, event.clientY);
     updateIndicator(state, state.dragSlot);
-    moveGhost(state, event.clientX, event.clientY);
+    state.moveGhost?.(event);
 }
 
 function applyDrop(editor: Editor, unit: Unit, drop: Drop): void {
@@ -208,6 +194,7 @@ function handleDocMouseUp(state: HandleState): void {
     us[from]?.el.classList.remove("dragging");
     state.indicator.style.display = "none";
     state.ghost.style.display = "none";
+    state.moveGhost = null;
     state.dragFrom = -1;
     state.dragSlot = -1;
     const unit = us[from] ?? null;
@@ -226,14 +213,11 @@ function createState(editor: Editor): HandleState {
     handle.textContent = "⋮⋮";
     const indicator = document.createElement("div");
     indicator.className = "drop-indicator";
-    const ghost = document.createElement("div");
-    ghost.className = "drag-ghost ProseMirror";
-    document.body.append(handle, indicator, ghost);
+    document.body.append(handle, indicator);
     handle.style.display = "none";
     indicator.style.display = "none";
-    ghost.style.display = "none";
     const dragState = { dragFrom: -1, groupDragging: false, dragSlot: -1, hoverIndex: -1 };
-    return { editor, handle, indicator, ghost, ...dragState, grabDX: 0, grabDY: 0 };
+    return { editor, handle, indicator, ghost: createDragGhost(), ...dragState, moveGhost: null };
 }
 
 type GrabSelected = (event: MouseEvent, index: number) => boolean;

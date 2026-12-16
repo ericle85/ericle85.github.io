@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { createDragGhost, liftGhost, type MoveGhost } from "../drag-handle/drag-ghost";
 import {
     blockEls,
     clearDragging,
@@ -16,7 +17,7 @@ interface DragState {
     startY: number;
     dragging: boolean;
     moved: boolean;
-    blockDrag: boolean;
+    blockDrag: { ghost: HTMLElement; move: MoveGhost } | null;
 }
 
 interface DragBox {
@@ -88,16 +89,8 @@ function swallowClick(event: Event): void {
     event.stopPropagation();
 }
 
-function cancelProseMirrorMouse(ctx: RectContext): void {
-    const view = ctx.editor.view as unknown as { input: { mouseDown?: { done: () => void } } };
-    view.input.mouseDown?.done();
-}
-
 function boundaries(els: HTMLElement[]): number[] {
-    return els.slice(1).flatMap((el, i) => {
-        const prev = els[i]!.getBoundingClientRect();
-        return [(prev.bottom + el.getBoundingClientRect().top) / 2];
-    });
+    return els.slice(1).map((el, i) => (els[i]!.getBoundingClientRect().bottom + el.getBoundingClientRect().top) / 2);
 }
 
 function slotForY(els: HTMLElement[], y: number): number {
@@ -149,7 +142,8 @@ function beginDragIfNeeded(ctx: RectContext, dx: number): boolean {
         return false;
     }
     state.moved = true;
-    cancelProseMirrorMouse(ctx);
+    const view = ctx.editor.view as unknown as { input: { mouseDown?: { done: () => void } } };
+    view.input.mouseDown?.done();
     if (state.blockDrag) {
         markDragging(ctx.editor, selectedIndices(ctx.editor));
     }
@@ -168,6 +162,7 @@ function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     event.preventDefault();
     globalThis.getSelection()?.removeAllRanges();
     if (state.blockDrag) {
+        state.blockDrag.move(event);
         const els = blockEls(ctx.editor);
         showIndicator(ctx, els, slotForY(els, event.clientY));
         return;
@@ -185,7 +180,8 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     }
     state.dragging = false;
     const { blockDrag } = state;
-    state.blockDrag = false;
+    blockDrag?.ghost.remove();
+    state.blockDrag = null;
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
         return;
@@ -209,7 +205,7 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     markSelected(ctx.editor, indices);
 }
 
-function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: boolean): void {
+function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState["blockDrag"]): void {
     const { state } = ctx;
     Object.assign(state, { startX: event.clientX, startY: event.clientY, dragging: true, moved: false, blockDrag });
     document.addEventListener("mousemove", ctx.onMove);
@@ -217,12 +213,16 @@ function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: boolean):
 }
 
 function grabSelected(ctx: RectContext, event: MouseEvent, index: number): boolean {
-    if (event.button !== 0 || ctx.state.dragging || !selectedIndices(ctx.editor).includes(index)) {
+    const indices = selectedIndices(ctx.editor);
+    const els = blockEls(ctx.editor);
+    const [first, ...rest] = indices.map((selected) => els[selected]!);
+    if (event.button !== 0 || ctx.state.dragging || !first || !indices.includes(index)) {
         return false;
     }
     event.preventDefault();
     event.stopPropagation();
-    beginRectDrag(ctx, event, true);
+    const ghost = createDragGhost();
+    beginRectDrag(ctx, event, { ghost, move: liftGhost(ghost, [first, ...rest], event) });
     return true;
 }
 
@@ -249,7 +249,7 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
         ctx.editor.view.dom.blur();
         globalThis.getSelection()?.removeAllRanges();
     }
-    beginRectDrag(ctx, event, false);
+    beginRectDrag(ctx, event, null);
 }
 
 function onKeyDown(ctx: RectContext, event: KeyboardEvent): void {
@@ -263,7 +263,7 @@ function onKeyDown(ctx: RectContext, event: KeyboardEvent): void {
 function registerSelectionRect(editor: Editor): SelectionRectControls {
     const rect = createOverlay("selection-rect");
     const indicator = createOverlay("drop-indicator");
-    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: false };
+    const state: DragState = { startX: 0, startY: 0, dragging: false, moved: false, blockDrag: null };
     const ctx: RectContext = {
         editor,
         rect,
@@ -286,6 +286,7 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         document.removeEventListener("keydown", ctx.onKey, true);
         rect.remove();
         indicator.remove();
+        state.blockDrag?.ghost.remove();
         if (editor.isDestroyed) {
             return;
         }

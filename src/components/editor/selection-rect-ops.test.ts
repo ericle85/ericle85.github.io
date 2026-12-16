@@ -57,8 +57,12 @@ test("dragging selected blocks reorders them and keeps the selection", () => {
     mouse({ type: "mousedown", x: 50, y: 10, target: before[0] as HTMLElement });
     mouse({ type: "mousemove", x: 50, y: 55, target: domDocument });
     const dragging = editor.view.dom.querySelectorAll(":scope > .dragging");
+    const ghost = domDocument.querySelector<HTMLElement>(".drag-ghost");
 
     expect([...dragging].map((el) => el.textContent)).toEqual(["a", "b"]);
+    expect(ghost?.style.display).toBe("block");
+    expect(ghost?.style.top).toBe("45px");
+    expect(Array.from(ghost?.children ?? [], (block) => block.textContent)).toEqual(["a", "b"]);
 
     mouse({ type: "mouseup", x: 50, y: 55, target: domDocument });
 
@@ -69,6 +73,7 @@ test("dragging selected blocks reorders them and keeps the selection", () => {
     expect((after[1] as HTMLElement).classList.contains("selected-block")).toBe(true);
     expect((after[2] as HTMLElement).classList.contains("selected-block")).toBe(true);
     expect(after.every((el) => !(el as HTMLElement).classList.contains("dragging"))).toBe(true);
+    expect(ghost?.isConnected).toBe(false);
 
     const indicator = domDocument.body.querySelector(".drop-indicator") as HTMLElement;
 

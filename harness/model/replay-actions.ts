@@ -202,11 +202,18 @@ async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
     try {
         assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), true);
         assert.equal(await browser.eval('document.querySelectorAll(".tiptap > .selected-block.dragging").length'), 3);
+        const ghostBlocks = "document.querySelectorAll(\".drag-ghost[style*='display: block'] > *\")";
+        assert.deepEqual(await browser.eval(`Array.from(${ghostBlocks}, (el) => el.textContent)`), [
+            "Alpha",
+            "Beta",
+            "Three",
+        ]);
     } finally {
         await browser.mouseUp(handle.x, pts.targetY);
     }
     assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), false);
     assert.equal(await browser.eval(anyVisibleScript(".tiptap > .dragging")), false);
+    assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), false);
 }
 
 type OpAction = (ctx: PerformContext) => Promise<void>;
