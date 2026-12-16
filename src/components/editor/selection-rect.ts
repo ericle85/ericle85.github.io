@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { insertParagraphAtEnd } from "../../lib/editor";
 import { createDragGhost, liftGhost, type MoveGhost } from "../drag-handle/drag-ghost";
 import { collectElements } from "../drag-handle/drag-handle-drop";
 import { createDragScroll, type DragScroll } from "../drag-handle/drag-scroll";
@@ -223,6 +224,13 @@ function onMouseDown(ctx: RectContext, event: MouseEvent): void {
     const root = ctx.editor.view.dom;
     if (target && target !== root && root.contains(target)) {
         clearSelection(ctx.editor);
+        return;
+    }
+    const last = root.lastElementChild;
+    if (target === root && last !== null && event.clientY > last.getBoundingClientRect().bottom) {
+        event.preventDefault();
+        clearSelection(ctx.editor);
+        insertParagraphAtEnd(ctx.editor);
         return;
     }
     if (target !== root) {

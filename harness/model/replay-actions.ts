@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Browser } from "../browser";
 import { anchor, edit, editor, handleVisible, list, pair, secondItem, title, top } from "./replay-fixtures";
+import { clickBelowLastBlockAction, initHelloAction } from "./replay-click-below";
 import {
     createNestedListAction,
     dragNestedChildAction,
@@ -128,9 +129,7 @@ const dragSelectedScript = `(() => {
     };
 })()`;
 
-async function forwardAction({ browser }: PerformContext): Promise<void> {
-    await browser.eval("history.forward()");
-}
+async function forwardAction({ browser }: PerformContext): Promise<void> { await browser.eval("history.forward()"); }
 
 async function renameAction({ browser, state }: PerformContext): Promise<void> {
     await browser.click(title);
@@ -231,6 +230,7 @@ const opActions: Record<string, OpAction> = {
     initDmerge: ({ browser, url }) => browser.navigate(`${url}/dmerge`),
     initDmergeOl: ({ browser, url }) => browser.navigate(`${url}/dmerge-ol`),
     initNested: ({ browser, url }) => browser.navigate(`${url}/nested`),
+    initHello: initHelloAction,
     missing: ({ browser, url }) => browser.navigate(`${url}/missing`),
     direct: ({ browser, url }) => browser.navigate(`${url}/home/`),
     reload: async ({ browser }) => browser.navigate(String(await browser.eval("location.href"))),
@@ -247,6 +247,8 @@ const opActions: Record<string, OpAction> = {
     titleEnter: ({ browser }) => pressAt(browser, title, "Enter"),
     readOnly: readOnlyAction,
     typeText: readOnlyAction,
+    clickBelowBlock: clickBelowLastBlockAction,
+    typeBelow: ({ browser, state }) => browser.type(state.arg),
     open: readOnlyAction,
     backspace: ({ browser }) => pressAt(browser, top, "Backspace"),
     split: ({ browser }) => pressAt(browser, top, "Enter"),

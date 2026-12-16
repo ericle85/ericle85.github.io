@@ -61,6 +61,11 @@ const dmergeOlistFixture = {
     content: [orderedList("One", "Two"), paragraph("Gap"), orderedList("Three", "Four")],
 };
 
+const helloFixture = {
+    type: "doc",
+    content: [paragraph("Hello")],
+};
+
 const nestedFixture = {
     type: "doc",
     content: [
@@ -86,6 +91,7 @@ const nestedFixture = {
 
 const MANIFEST_FIXTURE = [
     { slug: "home", title: "Home", parent: null },
+    { slug: "hello", title: "Hello", parent: "home" },
     { slug: "olist", title: "Olist", parent: "home" },
     { slug: "dmerge", title: "Dmerge", parent: "home" },
     { slug: "dmerge-ol", title: "DmergeOl", parent: "home" },
@@ -94,6 +100,7 @@ const MANIFEST_FIXTURE = [
 
 const PAGES_FIXTURES: Record<string, unknown> = {
     "/pages/home.json": fixture,
+    "/pages/hello.json": helloFixture,
     "/pages/olist.json": olistFixture,
     "/pages/dmerge.json": dmergeFixture,
     "/pages/dmerge-ol.json": dmergeOlistFixture,
@@ -169,6 +176,7 @@ const rectSelectTrace = join(import.meta.dir, "traces/rect-select.json");
 const dragReorderTrace = join(import.meta.dir, "traces/drag-reorder.json");
 const nestedSelectTrace = join(import.meta.dir, "traces/nested-select.json");
 const selectionInputTrace = join(import.meta.dir, "traces/selection-input.json");
+const clickBelowTrace = join(import.meta.dir, "traces/click-below.json");
 
 function quint(command: "test" | "run", args: string[]): void {
     const result = spawnSync(["quint", command, join(import.meta.dir, "page.qnt"), "--backend=typescript", ...args], {
@@ -227,6 +235,7 @@ function allFiles(generated: string[], dir: string | null): string[] {
         dragReorderTrace,
         nestedSelectTrace,
         selectionInputTrace,
+        clickBelowTrace,
     ];
 }
 
@@ -240,6 +249,7 @@ function selectedFiles(video: string | null, paths: string[], files: string[]): 
 export {
     allFiles,
     anchor,
+    clickBelowTrace,
     deleteOlTrace,
     deleteTrace,
     edit,
