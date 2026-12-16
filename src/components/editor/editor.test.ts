@@ -162,7 +162,7 @@ test("escape closes the menu without leaking to window listeners", async () => {
     editor.destroy();
 });
 
-test("ghost text only shows in the empty block with the cursor", () => {
+test("ghost text shows in the empty block with the cursor, headings always", () => {
     const emptyItem = listItem([para()]);
     const editor = makeEditor({
         type: "doc",
@@ -179,8 +179,8 @@ test("ghost text only shows in the empty block with the cursor", () => {
     editor.commands.setTextSelection(pPos);
 
     expect(dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Press / to insert blocks");
-    expect(dom.querySelector<HTMLElement>("h1")?.dataset.ghost).toBeUndefined();
-    expect(dom.querySelector<HTMLElement>("h3")?.dataset.ghost).toBeUndefined();
+    expect(dom.querySelector<HTMLElement>("h1")?.dataset.ghost).toBe("Heading 1");
+    expect(dom.querySelector<HTMLElement>("h3")?.dataset.ghost).toBe("Heading 3");
     expect(dom.querySelector<HTMLElement>("ul li p")?.dataset.ghost).toBeUndefined();
     expect(dom.querySelector<HTMLElement>("ol li p")?.dataset.ghost).toBeUndefined();
 
@@ -280,6 +280,24 @@ test("ghost text uses the block's ghostText property", () => {
     editor.commands.setTextSelection(1);
 
     expect(editor.view.dom.querySelector<HTMLElement>("aside")?.dataset.ghost).toBe("Write a note");
+
+    editor.destroy();
+});
+
+test("heading ghost text stays after the cursor leaves its block", () => {
+    const editor = makeEditor({ type: "doc", content: [heading(1), para()] });
+    editor.view.dom.focus();
+    editor.commands.setTextSelection(1);
+
+    expect(editor.view.dom.querySelector<HTMLElement>("h1")?.dataset.ghost).toBe("Heading 1");
+
+    editor.commands.setTextSelection(4);
+
+    expect(editor.view.dom.querySelector<HTMLElement>("h1")?.dataset.ghost).toBe("Heading 1");
+
+    editor.view.dom.blur();
+
+    expect(editor.view.dom.querySelector<HTMLElement>("h1")?.dataset.ghost).toBeUndefined();
 
     editor.destroy();
 });

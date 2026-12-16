@@ -38,7 +38,7 @@ function ghostDecoration(target: GhostTarget): Decoration | null {
     if (!node.isTextblock || node.content.size > 0) {
         return null;
     }
-    if (!withinSelection(node, pos, selection)) {
+    if (node.type.name !== "heading" && !withinSelection(node, pos, selection)) {
         return null;
     }
     const ghost = blockGhost(node, parent);
