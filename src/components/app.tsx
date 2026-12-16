@@ -243,11 +243,7 @@ export default function App(): ReactElement {
     const previousSlug = useRef(slug);
 
     useEffect(() => {
-        const renamed = wasRenamed(previousSlug.current, slug);
         previousSlug.current = slug;
-        if (!renamed) {
-            setEditing(false);
-        }
         setNotFound(false);
         const state: LoadState = { cancelled: false };
         loadAndApply(slug, state, { setPage, setNotFound });
