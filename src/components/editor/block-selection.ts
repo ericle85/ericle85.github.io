@@ -1,5 +1,5 @@
 import { type Editor, Extension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { unitDescriptors } from "../drag-handle/drag-handle-drop";
 import {
@@ -50,10 +50,24 @@ function blockPlugin(key: PluginKey<Set<number>>, className: string): Plugin<Set
     });
 }
 
+function cursorPageBlock(state: EditorState): DecorationSet {
+    const { selection } = state;
+    if (!(selection instanceof NodeSelection) || selection.node.type.name !== "subpage") {
+        return DecorationSet.empty;
+    }
+    return DecorationSet.create(state.doc, [
+        Decoration.node(selection.from, selection.to, { class: "selected-block" }),
+    ]);
+}
+
 const BlockSelection = Extension.create({
     name: "blockSelection",
     addProseMirrorPlugins() {
-        return [blockPlugin(SELECTION_KEY, "selected-block"), blockPlugin(DRAGGING_KEY, "dragging")];
+        return [
+            blockPlugin(SELECTION_KEY, "selected-block"),
+            blockPlugin(DRAGGING_KEY, "dragging"),
+            new Plugin({ props: { decorations: cursorPageBlock } }),
+        ];
     },
 });
 
