@@ -22,7 +22,7 @@ function docContent() {
     };
 }
 
-function makeEditor(): Editor {
+function makeEditor(content: object = docContent()): Editor {
     const element = domDocument.createElement("div");
     domDocument.body.append(element);
     return new Editor({
@@ -41,7 +41,7 @@ function makeEditor(): Editor {
             Subpage,
             BlockSelection,
         ],
-        content: docContent(),
+        content,
     });
 }
 

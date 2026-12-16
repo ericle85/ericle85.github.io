@@ -73,6 +73,10 @@ function dragRowIndices(rows: SelectionRow[], selected: SelectionRow[], index: n
 
 function ownRowRect(el: HTMLElement): DOMRect {
     const rect = el.getBoundingClientRect();
+    if (el.matches(".ProseMirror > a[data-subpage]")) {
+        const row = el.parentElement!.getBoundingClientRect();
+        return new DOMRect(row.left, rect.top, row.right - row.left, rect.height);
+    }
     const list = el.matches("li") && el.querySelector(":scope > :is(ul, ol)");
     if (!list) {
         return rect;

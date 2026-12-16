@@ -271,6 +271,13 @@ a[data-subpage]:hover {
     background: rgba(35, 131, 226, 0.16);
 }
 
+.ProseMirror a[data-subpage].selected-block {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+}
+
 .ProseMirror li.selected-block {
     box-shadow: -1.4em 0 rgba(35, 131, 226, 0.16);
 }
