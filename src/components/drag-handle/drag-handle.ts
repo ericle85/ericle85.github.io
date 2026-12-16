@@ -60,8 +60,10 @@ function showHandle(state: HandleState, block: HTMLElement | undefined): void {
     const rect = ownRowRect(block);
     const host = block.closest("li")?.parentElement?.getBoundingClientRect();
     state.handle.style.left = `${(host ?? rect).left - 26}px`;
-    state.handle.style.top = `${rect.top + rect.height / 2}px`;
     state.handle.style.display = "block";
+    const style = getComputedStyle(block);
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    state.handle.style.top = `${rect.top + (lineHeight - state.handle.offsetHeight) / 2}px`;
     state.hovered = block;
 }
 

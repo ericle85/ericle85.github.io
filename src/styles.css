@@ -152,7 +152,6 @@ a[data-subpage]:hover {
 
 .drag-handle {
     position: fixed;
-    transform: translateY(-50%);
     border: none;
     background: none;
     padding: 2px 4px;
