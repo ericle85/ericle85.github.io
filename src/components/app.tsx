@@ -92,6 +92,16 @@ function handleSubpageClick(event: MouseEvent) {
     }
 }
 
+function handleSubpageMousedown(event: MouseEvent): void {
+    if (event.button !== 0) {
+        return;
+    }
+    const { target } = event;
+    if (target instanceof HTMLElement && target.closest("a[data-subpage]")) {
+        event.preventDefault();
+    }
+}
+
 function canIndent(editor: Editor): boolean {
     if (isSlashMenuOpen() || !editor.isFocused) {
         return false;
@@ -185,7 +195,10 @@ function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
 function NotFound(): ReactElement {
     return (
         <p>
-            Page not found. <a href="/" onClick={notFoundNavigate}>Back home</a>
+            Page not found.{" "}
+            <a href="/" onClick={notFoundNavigate}>
+                Back home
+            </a>
         </p>
     );
 }
@@ -237,7 +250,11 @@ export default function App(): ReactElement {
 
     useEffect(() => {
         document.addEventListener("click", handleSubpageClick);
-        return () => document.removeEventListener("click", handleSubpageClick);
+        document.addEventListener("mousedown", handleSubpageMousedown, true);
+        return () => {
+            document.removeEventListener("click", handleSubpageClick);
+            document.removeEventListener("mousedown", handleSubpageMousedown, true);
+        };
     }, []);
 
     useEffect(() => {
@@ -263,3 +280,5 @@ export default function App(): ReactElement {
         </div>
     );
 }
+
+export { handleSubpageMousedown };
