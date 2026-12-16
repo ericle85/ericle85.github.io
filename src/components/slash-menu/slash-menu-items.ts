@@ -6,6 +6,7 @@ import { addPage } from "../../lib/store";
 interface SlashItem {
     id: string;
     title: string;
+    hint?: string;
     action: (editor: Editor) => void;
 }
 
@@ -119,6 +120,7 @@ function headingItem(level: 1 | 2 | 3): SlashItem {
     return {
         id: `heading${level}`,
         title: `Heading ${level}`,
+        hint: "#".repeat(level),
         action: (editor) => {
             if (isCurrentTextblockEmpty(editor)) {
                 editor.chain().focus().setHeading({ level }).run();
@@ -141,6 +143,7 @@ function bulletListItem(): SlashItem {
     return {
         id: "bulletList",
         title: "Bullet List",
+        hint: "-",
         action: (editor) => {
             if (isCurrentTextblockEmpty(editor)) {
                 editor.chain().focus().toggleBulletList().run();
@@ -155,6 +158,7 @@ function numberedListItem(): SlashItem {
     return {
         id: "numberedList",
         title: "Numbered List",
+        hint: "1.",
         action: (editor) => {
             if (isCurrentTextblockEmpty(editor)) {
                 editor.chain().focus().toggleOrderedList().run();
@@ -169,6 +173,7 @@ function dividerItem(): SlashItem {
     return {
         id: "divider",
         title: "Divider",
+        hint: "---",
         action: (editor) => {
             if (isCurrentTextblockEmpty(editor)) {
                 editor.chain().focus().setHorizontalRule().run();

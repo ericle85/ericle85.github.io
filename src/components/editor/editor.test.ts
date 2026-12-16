@@ -128,7 +128,7 @@ test("typing /query filters the popup, arrows move, enter applies", async () => 
 
     keydown(editor, "ArrowDown");
 
-    expect(popup?.querySelectorAll(".slash-item.active")[0]?.textContent).toBe("Heading 2");
+    expect(popup?.querySelectorAll(".slash-item.active .slash-item-title")[0]?.textContent).toBe("Heading 2");
 
     keydown(editor, "Enter");
     await sleep(50);

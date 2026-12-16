@@ -365,7 +365,10 @@ a[data-subpage]:hover {
 }
 
 .slash-item {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
     width: 100%;
     text-align: left;
     border: none;
@@ -381,10 +384,18 @@ a[data-subpage]:hover {
     background: #f1f0ef;
 }
 
-.slash-hint {
-    padding: 6px 10px;
+.slash-item-hint,
+.slash-key {
     font-size: 12px;
     color: #9b9a97;
+}
+
+.slash-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    font-size: 12px;
     border-top: 1px solid #e3e2e0;
     margin-top: 4px;
 }

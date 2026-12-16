@@ -26,11 +26,16 @@ function itemClassName(active: boolean): string {
     return "slash-item";
 }
 
-function hintElement(): HTMLDivElement {
-    const hint = document.createElement("div");
-    hint.className = "slash-hint";
-    hint.textContent = "Esc close";
-    return hint;
+function footerElement(): HTMLDivElement {
+    const footer = document.createElement("div");
+    footer.className = "slash-footer";
+    const label = document.createElement("span");
+    label.textContent = "Close menu";
+    const key = document.createElement("span");
+    key.className = "slash-key";
+    key.textContent = "esc";
+    footer.append(label, key);
+    return footer;
 }
 
 function itemButton(state: MenuState, index: number): HTMLButtonElement {
@@ -38,7 +43,16 @@ function itemButton(state: MenuState, index: number): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = itemClassName(index === state.activeIndex);
-    button.textContent = item.title;
+    const title = document.createElement("span");
+    title.className = "slash-item-title";
+    title.textContent = item.title;
+    button.append(title);
+    if (item.hint) {
+        const hint = document.createElement("span");
+        hint.className = "slash-item-hint";
+        hint.textContent = item.hint;
+        button.append(hint);
+    }
     button.addEventListener("click", () => state.currentProps?.command(item));
     return button;
 }
@@ -52,7 +66,7 @@ function renderList(state: MenuState): void {
     for (let index = 0; index < state.items.length; index += 1) {
         popup.append(itemButton(state, index));
     }
-    popup.append(hintElement());
+    popup.append(footerElement());
 }
 
 function createMenuPopup(): HTMLDivElement {
