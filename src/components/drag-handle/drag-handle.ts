@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { ownRowRect } from "../editor/selection-rows";
 import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
 import { collectElements, pairUnits, resolveDrop, type Drop, type Unit, unitDescriptors } from "./drag-handle-drop";
 import { moveBlockMergingLists, moveListItem, moveListItemToNewList, splitListAt } from "./drag-handle-moves";
@@ -11,7 +12,7 @@ interface HandleState {
     dragFrom: number;
     groupDragging: boolean;
     dragSlot: number;
-    hoverIndex: number;
+    hovered: HTMLElement | null;
     moveGhost: MoveGhost | null;
 }
 
@@ -59,28 +60,20 @@ function slotAtY(state: HandleState, y: number): number {
 
 function hideHandle(state: HandleState): void {
     state.handle.style.display = "none";
-    state.hoverIndex = -1;
+    state.hovered = null;
 }
 
-function hostRectOf(unit: Unit): DOMRect | null {
-    if (!unit.listType) {
-        return null;
-    }
-    return unit.el.parentElement?.getBoundingClientRect() ?? null;
-}
-
-function showHandle(state: HandleState, index: number): void {
-    const unit = unitsOf(state)[index] ?? null;
-    if (!unit) {
+function showHandle(state: HandleState, block: HTMLElement | undefined): void {
+    if (!block) {
         hideHandle(state);
         return;
     }
-    const rect = unit.el.getBoundingClientRect();
-    const host = hostRectOf(unit);
+    const rect = ownRowRect(block);
+    const host = block.closest("li")?.parentElement?.getBoundingClientRect();
     state.handle.style.left = `${(host ?? rect).left - 26}px`;
     state.handle.style.top = `${rect.top + rect.height / 2}px`;
     state.handle.style.display = "block";
-    state.hoverIndex = index;
+    state.hovered = block;
 }
 
 function indicatorTop(slot: number, rect: DOMRect, mids: number[]): number {
@@ -133,24 +126,34 @@ function handleMouseMove(state: HandleState, event: MouseEvent): void {
         hideHandle(state);
         return;
     }
-    showHandle(state, Math.min(slotAtY(state, event.clientY), unitsOf(state).length - 1));
+    const units = unitsOf(state);
+    const children = state.editor.view.dom.querySelectorAll<HTMLElement>(":scope > :is(ul, ol) li li");
+    const nested = [...children].find((el) => {
+        const { top, bottom } = ownRowRect(el);
+        return event.clientY >= top && event.clientY < bottom;
+    });
+    showHandle(state, nested ?? units[Math.min(slotAtY(state, event.clientY), units.length - 1)]?.el);
 }
 
 function handleMouseDown(state: HandleState, event: MouseEvent, grabSelected?: GrabSelected): void {
-    const unit = unitsOf(state)[state.hoverIndex];
-    if (event.button !== 0 || !unit) {
+    const block = state.hovered;
+    if (event.button !== 0 || !block) {
         return;
     }
-    if (grabSelected?.(event, unit.docIndex)) {
+    if (grabSelected?.(event, block)) {
         state.groupDragging = true;
         hideHandle(state);
         return;
     }
+    const index = unitsOf(state).findIndex((unit) => unit.el === block);
+    if (index === -1) {
+        return;
+    }
     event.preventDefault();
-    state.dragFrom = state.hoverIndex;
-    state.dragSlot = state.hoverIndex;
-    state.moveGhost = liftGhost(state.ghost, [unit.el], event);
-    unit.el.classList.add("dragging");
+    state.dragFrom = index;
+    state.dragSlot = index;
+    state.moveGhost = liftGhost(state.ghost, [block], event);
+    block.classList.add("dragging");
     hideHandle(state);
     updateIndicator(state, state.dragSlot);
     state.moveGhost(event);
@@ -216,11 +219,11 @@ function createState(editor: Editor): HandleState {
     document.body.append(handle, indicator);
     handle.style.display = "none";
     indicator.style.display = "none";
-    const dragState = { dragFrom: -1, groupDragging: false, dragSlot: -1, hoverIndex: -1 };
+    const dragState = { dragFrom: -1, groupDragging: false, dragSlot: -1, hovered: null };
     return { editor, handle, indicator, ghost: createDragGhost(), ...dragState, moveGhost: null };
 }
 
-type GrabSelected = (event: MouseEvent, index: number) => boolean;
+type GrabSelected = (event: MouseEvent, block: HTMLElement) => boolean;
 
 function registerDragHandle(editor: Editor, grabSelected?: GrabSelected): () => void {
     const state = createState(editor);

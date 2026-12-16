@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { Browser } from "../browser";
 import { anchor, edit, editor, handleVisible, list, pair, secondItem, title, top } from "./replay-fixtures";
+import { dragNestedChildAction } from "./replay-nested-drag";
 import type { PerformContext, Point } from "./replay-types";
 
 async function center(browser: Browser, selector: string): Promise<Point> {
@@ -83,23 +84,25 @@ const olItemScript = `(() => {
     return { x: rect.left + 20, y: rect.top - 2 };
 })()`;
 
-const rectSelectScript = `(() => {
+function rectSelectScript(firstText: string, lastText: string): string {
+    return `(() => {
     const editor = document.querySelector(".tiptap");
     if (!editor) throw new Error("no editor");
-    const blocks = Array.from(editor.children);
-    const first = blocks.find((el) => el.textContent === "Alpha");
-    const last = blocks.find((el) => el.textContent === "Three");
+    const blocks = Array.from(editor.querySelectorAll("p, ul, ol"));
+    const first = blocks.find((el) => el.textContent === ${JSON.stringify(firstText)});
+    const last = blocks.find((el) => el.textContent === ${JSON.stringify(lastText)});
     if (!first || !last) throw new Error("missing rect select blocks");
     const box = editor.getBoundingClientRect();
     const firstRect = first.getBoundingClientRect();
     const lastRect = last.getBoundingClientRect();
     return {
         x0: box.left - 40,
-        y0: firstRect.top + firstRect.height / 2,
+        y0: firstRect.top + firstRect.height / 4,
         x1: box.right + 40,
-        y1: lastRect.top + lastRect.height / 2
+        y1: lastRect.top + lastRect.height * 0.75
     };
 })()`;
+}
 
 const dragSelectedScript = `(() => {
     const editor = document.querySelector(".tiptap");
@@ -119,10 +122,6 @@ const dragSelectedScript = `(() => {
 
 async function reloadAction({ browser }: PerformContext): Promise<void> {
     await browser.navigate(String(await browser.eval("location.href")));
-}
-
-async function backAction({ browser }: PerformContext): Promise<void> {
-    await browser.eval("history.back()");
 }
 
 async function forwardAction({ browser }: PerformContext): Promise<void> {
@@ -181,8 +180,10 @@ async function releaseAfterEditAction({ browser }: PerformContext): Promise<void
     await browser.mouseUp(to.x, to.y);
 }
 
-async function rectSelectAction({ browser }: PerformContext): Promise<void> {
-    const pts = (await browser.eval(rectSelectScript)) as { x0: number; y0: number; x1: number; y1: number };
+async function rectSelectAction({ browser, state }: PerformContext): Promise<void> {
+    const [first, last] = state.arg.split("|");
+    const script = rectSelectScript(first || "Alpha", last || "Three");
+    const pts = (await browser.eval(script)) as { x0: number; y0: number; x1: number; y1: number };
     await browser.mouseDown(pts.x0, pts.y0);
     await browser.hover(pts.x1, pts.y1);
     try {
@@ -201,7 +202,7 @@ async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
     await browser.hover(handle.x, pts.targetY);
     try {
         assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), true);
-        assert.equal(await browser.eval('document.querySelectorAll(".tiptap > .selected-block.dragging").length'), 3);
+        assert.equal(await browser.eval('document.querySelectorAll(".tiptap .selected-block.dragging").length'), 3);
         const ghostBlocks = "document.querySelectorAll(\".drag-ghost[style*='display: block'] > *\")";
         assert.deepEqual(await browser.eval(`Array.from(${ghostBlocks}, (el) => el.textContent)`), [
             "Alpha",
@@ -212,7 +213,7 @@ async function dragSelectedAction({ browser }: PerformContext): Promise<void> {
         await browser.mouseUp(handle.x, pts.targetY);
     }
     assert.equal(await browser.eval(anyVisibleScript(".drop-indicator")), false);
-    assert.equal(await browser.eval(anyVisibleScript(".tiptap > .dragging")), false);
+    assert.equal(await browser.eval(anyVisibleScript(".tiptap .dragging")), false);
     assert.equal(await browser.eval(anyVisibleScript(".drag-ghost")), false);
 }
 
@@ -230,6 +231,7 @@ const opActions: Record<string, OpAction> = {
     initOlist: ({ browser, url }) => browser.navigate(`${url}/olist`),
     initDmerge: ({ browser, url }) => browser.navigate(`${url}/dmerge`),
     initDmergeOl: ({ browser, url }) => browser.navigate(`${url}/dmerge-ol`),
+    initNested: ({ browser, url }) => browser.navigate(`${url}/nested`),
     missing: ({ browser, url }) => browser.navigate(`${url}/missing`),
     direct: ({ browser, url }) => browser.navigate(`${url}/home/`),
     reload: reloadAction,
@@ -255,7 +257,9 @@ const opActions: Record<string, OpAction> = {
     follow: ({ browser }) => browser.click(`${editor} ${anchor}`),
     crumb: ({ browser }) => browser.click(".breadcrumbs a"),
     home: ({ browser }) => browser.click(".app > p a"),
-    back: backAction,
+    back: async ({ browser }) => {
+        await browser.eval("history.back()");
+    },
     forward: forwardAction,
     grabBeta: grabBetaAction,
     insertDuringDrag: ({ browser }) => browser.press("Enter"),
@@ -274,6 +278,7 @@ const opActions: Record<string, OpAction> = {
     rectSelect: rectSelectAction,
     selectAllBlocks: selectAllBlocksAction,
     dragSelected: dragSelectedAction,
+    dragNestedChild: dragNestedChildAction,
     deleteSelected: ({ browser }) => browser.press("Backspace"),
 };
 

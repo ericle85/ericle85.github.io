@@ -88,7 +88,7 @@
                 "editing": true,
                 "active": -1,
                 "menu": [],
-                "selected": ["", "Gap", "OneTwo", ""],
+                "selected": ["", "Gap", "One", "Two", ""],
                 "home": {
                     "title": "Home",
                     "blocks": ["P:", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]

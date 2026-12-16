@@ -27,9 +27,7 @@ const observe = `(() => {
         linkTitle: editor?.querySelector('[data-subpage]')?.textContent ?? null,
         titleEnterGhost: editor?.firstElementChild?.getAttribute("data-ghost") ?? null,
         selected: editor
-            ? Array.from(editor.children)
-                  .filter((el) => el.classList.contains("selected-block"))
-                  .map((el) => el.textContent)
+            ? Array.from(editor.querySelectorAll(".selected-block"), el => el.textContent)
             : null
     };
 })()`;

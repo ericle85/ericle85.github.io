@@ -192,6 +192,10 @@ a[data-subpage]:hover {
     background: rgba(35, 131, 226, 0.16);
 }
 
+.ProseMirror li.selected-block {
+    box-shadow: -1.4em 0 rgba(35, 131, 226, 0.16);
+}
+
 .drag-ghost {
     position: fixed;
     pointer-events: none;

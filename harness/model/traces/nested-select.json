@@ -1,0 +1,156 @@
+{
+    "states": [
+        {
+            "s": {
+                "op": "initNested",
+                "arg": "",
+                "route": "nested",
+                "editing": false,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1,OL[LI[P:item 2,OL[LI[P:item 2a]]]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "toggle",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1,OL[LI[P:item 2,OL[LI[P:item 2a]]]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "rectSelect",
+                "arg": "item 1|item 1",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 1item 2item 2a"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1,OL[LI[P:item 2,OL[LI[P:item 2a]]]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "rectSelect",
+                "arg": "item 2|item 2",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 2item 2a"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1,OL[LI[P:item 2,OL[LI[P:item 2a]]]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "selectAllBlocks",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 1item 2item 2a", "item 3", ""],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1,OL[LI[P:item 2,OL[LI[P:item 2a]]]]],LI[P:item 3]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "dragNestedChild",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 2item 2a"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1],LI[P:item 3],LI[P:item 2,OL[LI[P:item 2a]]]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "rectSelect",
+                "arg": "item 1|item 1",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": ["item 1"],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 1],LI[P:item 3],LI[P:item 2,OL[LI[P:item 2a]]]]", "P:"]
+                }
+            }
+        },
+        {
+            "s": {
+                "op": "deleteSelected",
+                "arg": "",
+                "route": "nested",
+                "editing": true,
+                "active": -1,
+                "menu": [],
+                "selected": [],
+                "home": {
+                    "title": "Home",
+                    "blocks": ["P:", "P:Alpha", "P:Beta", "UL[LI[P:Three]]", "P:Gap", "UL[LI[P:One],LI[P:Two]]", "P:"]
+                },
+                "child": {
+                    "title": "Nested",
+                    "blocks": ["OL[LI[P:item 3],LI[P:item 2,OL[LI[P:item 2a]]]]", "P:"]
+                }
+            }
+        }
+    ]
+}

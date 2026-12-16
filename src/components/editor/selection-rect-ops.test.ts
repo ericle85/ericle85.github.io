@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { registerDragHandle } from "../drag-handle/drag-handle";
+import { blockEls, dragIndices, markSelected } from "./block-selection";
 import { registerSelectionRect } from "./selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
@@ -136,4 +137,48 @@ test("grabbing the handle of a selected block moves the group between other bloc
         stop();
         editor.destroy();
     }
+});
+
+test("dragging a selected list row keeps its nested child with it", () => {
+    const editor = makeEditor();
+    editor.commands.setContent("<ul><li><p>item 1</p><ul><li><p>item 2</p></li></ul></li><li><p>item 3</p></li></ul>");
+    const rows = blockEls(editor);
+    for (const [index, row] of rows.entries()) {
+        const top = [0, 20, 40, 60][index]!;
+        row.getBoundingClientRect = () => new DOMRect(0, top, 100, [40, 20, 20, 20][index]!);
+    }
+    rows[0]!.querySelector("ul")!.getBoundingClientRect = () => new DOMRect(20, 20, 80, 20);
+    const { stop } = registerSelectionRect(editor);
+
+    rectSelect(editor, 0, 35);
+    const selected = editor.view.dom.querySelectorAll(".selected-block");
+
+    expect(Array.from(selected, (row) => row.textContent)).toEqual(["item 1item 2"]);
+
+    mouse({ type: "mousedown", x: 50, y: 10, target: rows[0]! });
+    mouse({ type: "mousemove", x: 50, y: 55, target: domDocument });
+    mouse({ type: "mouseup", x: 50, y: 55, target: domDocument });
+    const reordered = editor.view.dom.querySelectorAll(":scope > ul > li");
+
+    expect(Array.from(reordered, (row) => row.textContent)).toEqual(["item 3", "item 1item 2"]);
+    expect(reordered[1]?.querySelector("ul > li")?.textContent).toBe("item 2");
+    expect(reordered[1]?.classList.contains("selected-block")).toBe(true);
+
+    stop();
+    editor.destroy();
+});
+
+test("the grabbed indentation depth excludes selected rows farther out", () => {
+    const editor = makeEditor();
+    editor.commands.setContent(
+        "<ol><li><p>1</p><ol><li><p>2</p><ol><li><p>2a</p></li></ol></li></ol></li><li><p>3</p></li></ol><p></p>",
+    );
+    markSelected(editor, [0, 1, 2, 3, 4]);
+
+    expect(dragIndices(editor, 0)).toEqual([0, 3, 4]);
+    expect(dragIndices(editor, 1)).toEqual([1]);
+    expect(dragIndices(editor, 2)).toEqual([2]);
+    expect(dragIndices(editor, 3)).toEqual([0, 3, 4]);
+
+    editor.destroy();
 });

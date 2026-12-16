@@ -1,31 +1,16 @@
 import { type Editor, Extension } from "@tiptap/core";
-import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { posOfIndex } from "../drag-handle/drag-handle-moves";
+import { unitDescriptors } from "../drag-handle/drag-handle-drop";
+import { dragRowIndices, insertRows, removeRows, selectedRows, selectionRows } from "./selection-rows";
 
 const SELECTION_KEY = new PluginKey<Set<number>>("blockSelection");
 const DRAGGING_KEY = new PluginKey<Set<number>>("blockDragging");
 
-function blockPositions(doc: PMNode): number[] {
-    const positions: number[] = [];
-    let pos = 0;
-    for (const child of doc.children) {
-        positions.push(pos);
-        pos += child.nodeSize;
-    }
-    return positions;
-}
-
 function blockDecorations(state: EditorState, indices: Set<number>, className: string): Decoration[] {
-    const positions = blockPositions(state.doc);
-    return state.doc.children.flatMap((child, i) => {
-        if (!indices.has(i)) {
-            return [];
-        }
-        const pos = positions[i]!;
-        return [Decoration.node(pos, pos + child.nodeSize, { class: className })];
-    });
+    return selectedRows(selectionRows(state.doc), [...indices]).map(({ pos, node }) =>
+        Decoration.node(pos, pos + node.nodeSize, { class: className }),
+    );
 }
 
 function decorationSet(state: EditorState, key: PluginKey<Set<number>>, className: string): DecorationSet {
@@ -63,7 +48,7 @@ const BlockSelection = Extension.create({
 });
 
 function blockEls(editor: Editor): HTMLElement[] {
-    return [...editor.view.dom.children] as HTMLElement[];
+    return selectionRows(editor.state.doc).map(({ pos }) => editor.view.nodeDOM(pos) as HTMLElement);
 }
 
 function selectedIndices(editor: Editor): number[] {
@@ -72,6 +57,11 @@ function selectedIndices(editor: Editor): number[] {
         return [];
     }
     return [...selected].sort((a, b) => a - b);
+}
+
+function dragIndices(editor: Editor, index: number): number[] {
+    const rows = selectionRows(editor.state.doc);
+    return dragRowIndices(rows, selectedRows(rows, selectedIndices(editor)), index);
 }
 
 function sameIndices(a: number[], b: number[]): boolean {
@@ -88,7 +78,8 @@ function setBlockIndices(editor: Editor, key: PluginKey<Set<number>>, indices: n
 }
 
 function markSelected(editor: Editor, indices: number[]): void {
-    const next = [...indices].sort((a, b) => a - b);
+    const rows = selectionRows(editor.state.doc);
+    const next = selectedRows(rows, indices).map((row) => rows.indexOf(row));
     if (sameIndices(selectedIndices(editor), next)) {
         return;
     }
@@ -135,7 +126,7 @@ function selectAllBlocks(editor: Editor, event: KeyboardEvent): boolean {
     }
     markSelected(
         editor,
-        doc.children.map((_, index) => index),
+        selectionRows(doc).map((_, index) => index),
     );
     return true;
 }
@@ -146,15 +137,9 @@ function deleteSelected(editor: Editor): boolean {
         return false;
     }
     editor.commands.command(({ tr, dispatch }) => {
-        for (let r = indices.length - 1; r >= 0; r -= 1) {
-            const i = indices[r]!;
-            const pos = posOfIndex(tr.doc, i);
-            tr.delete(pos, pos + tr.doc.child(i).nodeSize);
-        }
-        if (tr.doc.childCount === 0) {
-            tr.insert(0, tr.doc.type.schema.nodes.paragraph!.create());
-        }
-        const anchor = posOfIndex(tr.doc, Math.min(indices[0] ?? 0, tr.doc.childCount));
+        const rows = selectedRows(selectionRows(tr.doc), indices);
+        removeRows(tr, rows);
+        const anchor = tr.mapping.map(rows[0]!.pos);
         tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
         dispatch?.(tr);
         return true;
@@ -171,34 +156,40 @@ function handleBlockSelectionKey(editor: Editor, event: KeyboardEvent): void {
     }
 }
 
-function selectedDropIndex(indices: number[], slot: number): number | null {
-    const insertAt = slot - indices.filter((index) => index < slot).length;
-    if (indices.every((index, rank) => index === insertAt + rank)) {
+function selectedDropIndex(editor: Editor, indices: number[], slot: number): number | null {
+    const { doc } = editor.state;
+    const rows = selectedRows(selectionRows(doc), indices);
+    const positions = new Set(rows.map((row) => row.pos));
+    const top = unitDescriptors(doc)
+        .map(({ pos }, index) => ({ pos, index }))
+        .filter(({ pos }) => positions.has(pos))
+        .map(({ index }) => index);
+    const insertAt = slot - top.filter((index) => index < slot).length;
+    if (rows.length === top.length && top.every((index, rank) => index === insertAt + rank)) {
         return null;
     }
     return insertAt;
 }
 
-function moveSelected(editor: Editor, slot: number): number[] {
-    const indices = selectedIndices(editor);
-    const insertAt = selectedDropIndex(indices, slot);
+function moveSelected(editor: Editor, indices: number[], slot: number): number[] | null {
+    const insertAt = selectedDropIndex(editor, indices, slot);
     if (insertAt === null) {
-        return indices;
+        return null;
     }
+    const moving = selectedRows(selectionRows(editor.state.doc), indices);
+    const nodes = new Set(moving.map((row) => row.node));
     editor.commands.command(({ tr, dispatch }) => {
         tr.setMeta("skipTrailingNode", true);
-        const nodes = indices.map((i) => tr.doc.child(i));
-        for (let r = indices.length - 1; r >= 0; r -= 1) {
-            const i = indices[r]!;
-            const pos = posOfIndex(tr.doc, i);
-            tr.delete(pos, pos + tr.doc.child(i).nodeSize);
-        }
-        const pos = posOfIndex(tr.doc, Math.min(insertAt, tr.doc.childCount));
-        tr.insert(pos, Fragment.fromArray(nodes));
+        removeRows(tr, moving);
+        const anchor = insertRows(tr, moving, insertAt);
+        tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
         dispatch?.(tr);
         return true;
     });
-    return indices.map((_, rank) => insertAt + rank);
+    return selectionRows(editor.state.doc)
+        .map(({ node }, index) => ({ node, index }))
+        .filter(({ node }) => nodes.has(node))
+        .map(({ index }) => index);
 }
 
 export {
@@ -206,10 +197,10 @@ export {
     blockEls,
     clearDragging,
     clearSelection,
+    dragIndices,
     handleBlockSelectionKey,
     markDragging,
     markSelected,
     moveSelected,
     selectedDropIndex,
-    selectedIndices,
 };

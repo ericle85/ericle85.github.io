@@ -1,23 +1,26 @@
 import type { Editor } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { createDragGhost, liftGhost, type MoveGhost } from "../drag-handle/drag-ghost";
+import { collectElements } from "../drag-handle/drag-handle-drop";
 import {
     blockEls,
     clearDragging,
     clearSelection,
+    dragIndices,
     handleBlockSelectionKey,
     markDragging,
     markSelected,
     moveSelected,
     selectedDropIndex,
-    selectedIndices,
 } from "./block-selection";
+import { ownRowRect } from "./selection-rows";
 
 interface DragState {
     startX: number;
     startY: number;
     dragging: boolean;
     moved: boolean;
-    blockDrag: { ghost: HTMLElement; move: MoveGhost } | null;
+    blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; doc: PMNode } | null;
 }
 
 interface DragBox {
@@ -41,7 +44,7 @@ interface RectContext {
 
 interface SelectionRectControls {
     stop: () => void;
-    grabSelected: (event: MouseEvent, index: number) => boolean;
+    grabSelected: (event: MouseEvent, block: HTMLElement) => boolean;
 }
 
 function createOverlay(className: string): HTMLElement {
@@ -65,12 +68,10 @@ function boxIntersects(r: DOMRect, box: DragBox): boolean {
 }
 
 function intersecting(editor: Editor, box: DragBox): number[] {
-    return blockEls(editor).flatMap((el, i) => {
-        if (boxIntersects(el.getBoundingClientRect(), box)) {
-            return [i];
-        }
-        return [];
-    });
+    return blockEls(editor)
+        .map((el, i) => ({ el, i }))
+        .filter(({ el }) => boxIntersects(ownRowRect(el), box))
+        .map(({ i }) => i);
 }
 
 function highlight(editor: Editor, rect: HTMLElement, box: DragBox): void {
@@ -106,7 +107,8 @@ function slotForY(els: HTMLElement[], y: number): number {
 
 function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void {
     const unit = els[Math.min(slot, els.length - 1)] ?? null;
-    if (!unit || selectedDropIndex(selectedIndices(ctx.editor), slot) === null) {
+    const drag = ctx.state.blockDrag;
+    if (!unit || drag?.doc !== ctx.editor.state.doc || selectedDropIndex(ctx.editor, drag.indices, slot) === null) {
         ctx.indicator.style.display = "none";
         return;
     }
@@ -124,12 +126,14 @@ function showIndicator(ctx: RectContext, els: HTMLElement[], slot: number): void
     ctx.indicator.style.display = "block";
 }
 
-function finishBlockDrag(ctx: RectContext, y: number): void {
-    const els = blockEls(ctx.editor);
+function finishBlockDrag(ctx: RectContext, drag: NonNullable<DragState["blockDrag"]>, y: number): void {
+    const els = collectElements(ctx.editor.view.dom);
     clearDragging(ctx.editor);
     ctx.indicator.style.display = "none";
-    const moved = moveSelected(ctx.editor, slotForY(els, y));
-    markSelected(ctx.editor, moved);
+    const moved = drag.doc === ctx.editor.state.doc && moveSelected(ctx.editor, drag.indices, slotForY(els, y));
+    if (moved) {
+        markSelected(ctx.editor, moved);
+    }
     document.addEventListener("click", swallowClick, { capture: true, once: true });
 }
 
@@ -144,8 +148,8 @@ function beginDragIfNeeded(ctx: RectContext, dx: number): boolean {
     state.moved = true;
     const view = ctx.editor.view as unknown as { input: { mouseDown?: { done: () => void } } };
     view.input.mouseDown?.done();
-    if (state.blockDrag) {
-        markDragging(ctx.editor, selectedIndices(ctx.editor));
+    if (state.blockDrag?.doc === ctx.editor.state.doc) {
+        markDragging(ctx.editor, state.blockDrag.indices);
     }
     return true;
 }
@@ -163,7 +167,7 @@ function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     globalThis.getSelection()?.removeAllRanges();
     if (state.blockDrag) {
         state.blockDrag.move(event);
-        const els = blockEls(ctx.editor);
+        const els = collectElements(ctx.editor.view.dom);
         showIndicator(ctx, els, slotForY(els, event.clientY));
         return;
     }
@@ -191,7 +195,7 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     }
     event.preventDefault();
     if (blockDrag) {
-        finishBlockDrag(ctx, event.clientY);
+        finishBlockDrag(ctx, blockDrag, event.clientY);
         return;
     }
     if (!ctx.editor.state.selection.empty) {
@@ -212,17 +216,22 @@ function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState
     document.addEventListener("mouseup", ctx.onUp);
 }
 
-function grabSelected(ctx: RectContext, event: MouseEvent, index: number): boolean {
-    const indices = selectedIndices(ctx.editor);
+function grabSelected(ctx: RectContext, event: MouseEvent, block: HTMLElement): boolean {
     const els = blockEls(ctx.editor);
+    const indices = dragIndices(ctx.editor, els.indexOf(block));
     const [first, ...rest] = indices.map((selected) => els[selected]!);
-    if (event.button !== 0 || ctx.state.dragging || !first || !indices.includes(index)) {
+    if (event.button !== 0 || ctx.state.dragging || !first) {
         return false;
     }
     event.preventDefault();
     event.stopPropagation();
     const ghost = createDragGhost();
-    beginRectDrag(ctx, event, { ghost, move: liftGhost(ghost, [first, ...rest], event) });
+    beginRectDrag(ctx, event, {
+        ghost,
+        indices,
+        doc: ctx.editor.state.doc,
+        move: liftGhost(ghost, [first, ...rest], event),
+    });
     return true;
 }
 
@@ -230,7 +239,7 @@ function onBlockDragDown(ctx: RectContext, event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
     const block = target?.closest<HTMLElement>(".selected-block");
     if (block && !target?.closest(".slash-menu")) {
-        grabSelected(ctx, event, blockEls(ctx.editor).indexOf(block));
+        grabSelected(ctx, event, target?.closest<HTMLElement>("li") ?? block);
     }
 }
 
@@ -285,7 +294,7 @@ function registerSelectionRect(editor: Editor): SelectionRectControls {
         clearDragging(editor);
         clearSelection(editor);
     };
-    return { stop, grabSelected: (event, index) => grabSelected(ctx, event, index) };
+    return { stop, grabSelected: (event, block) => grabSelected(ctx, event, block) };
 }
 
 export { registerSelectionRect };

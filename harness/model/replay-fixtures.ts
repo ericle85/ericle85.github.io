@@ -61,11 +61,35 @@ const dmergeOlistFixture = {
     content: [orderedList("One", "Two"), paragraph("Gap"), orderedList("Three", "Four")],
 };
 
+const nestedFixture = {
+    type: "doc",
+    content: [
+        {
+            type: "orderedList",
+            content: [
+                {
+                    type: "listItem",
+                    content: [
+                        paragraph("item 1"),
+                        {
+                            type: "orderedList",
+                            content: [{ type: "listItem", content: [paragraph("item 2"), orderedList("item 2a")] }],
+                        },
+                    ],
+                },
+                listItem("item 3"),
+            ],
+        },
+        paragraph(),
+    ],
+};
+
 const MANIFEST_FIXTURE = [
     { slug: "home", title: "Home", parent: null },
     { slug: "olist", title: "Olist", parent: "home" },
     { slug: "dmerge", title: "Dmerge", parent: "home" },
     { slug: "dmerge-ol", title: "DmergeOl", parent: "home" },
+    { slug: "nested", title: "Nested", parent: "home" },
 ];
 
 const PAGES_FIXTURES: Record<string, unknown> = {
@@ -73,6 +97,7 @@ const PAGES_FIXTURES: Record<string, unknown> = {
     "/pages/olist.json": olistFixture,
     "/pages/dmerge.json": dmergeFixture,
     "/pages/dmerge-ol.json": dmergeOlistFixture,
+    "/pages/nested.json": nestedFixture,
 };
 
 function fixtureData(url: string): unknown {
@@ -142,6 +167,7 @@ const deleteTrace = join(import.meta.dir, "traces/delete-merge.json");
 const deleteOlTrace = join(import.meta.dir, "traces/delete-merge-olist.json");
 const rectSelectTrace = join(import.meta.dir, "traces/rect-select.json");
 const dragReorderTrace = join(import.meta.dir, "traces/drag-reorder.json");
+const nestedSelectTrace = join(import.meta.dir, "traces/nested-select.json");
 
 function quint(command: "test" | "run", args: string[]): void {
     const result = spawnSync(["quint", command, join(import.meta.dir, "page.qnt"), "--backend=typescript", ...args], {
@@ -190,7 +216,16 @@ function allFiles(generated: string[], dir: string | null): string[] {
     if (!dir) {
         return generated;
     }
-    return [...generated, splitTrace, mergeTrace, deleteTrace, deleteOlTrace, rectSelectTrace, dragReorderTrace];
+    return [
+        ...generated,
+        splitTrace,
+        mergeTrace,
+        deleteTrace,
+        deleteOlTrace,
+        rectSelectTrace,
+        dragReorderTrace,
+        nestedSelectTrace,
+    ];
 }
 
 function selectedFiles(video: string | null, paths: string[], files: string[]): string[] {
