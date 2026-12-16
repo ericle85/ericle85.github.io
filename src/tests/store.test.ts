@@ -108,3 +108,47 @@ test("loadDoc fetches and caches, false on 404", async () => {
     expect(await store.loadDoc("ghost")).toBe(false);
     expect(store.hasDoc("ghost")).toBe(false);
 });
+
+test("renaming an auto-created page updates its slug and references", async () => {
+    mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
+    const store = await freshStore();
+    await store.ensureLoaded();
+    const entry = store.addPage("home");
+    store.setDoc("home", {
+        type: "doc",
+        content: [{ type: "subpage", attrs: { slug: entry.slug } }],
+    });
+
+    store.setTitle(entry.slug, "About Us");
+
+    expect(store.getManifest()[1]?.slug).toBe(entry.slug);
+
+    expect(store.flushAutoSlug(entry.slug)).toBe("about-us");
+
+    expect(store.getManifest()).toEqual([
+        { slug: "home", title: "Home", parent: null },
+        { slug: "about-us", title: "About Us", parent: "home" },
+    ]);
+    expect(store.getDoc("about-us")).toBeDefined();
+    expect(store.getDoc(entry.slug)).toBeUndefined();
+    expect(store.getDoc("home")?.content?.[0]).toEqual({ type: "subpage", attrs: { slug: "about-us" } });
+    expect(store.resolveSlug(entry.slug)).toBe("about-us");
+    expect(store.wasRenamed(entry.slug, "about-us")).toBe(true);
+});
+
+test("renaming an auto page avoids taken slugs and keeps untitled when title is empty", async () => {
+    mockFetch({ "/pages/index.json": [{ slug: "about", title: "About", parent: null }] });
+    const store = await freshStore();
+    await store.ensureLoaded();
+    const entry = store.addPage(null);
+
+    store.setTitle(entry.slug, "About");
+
+    expect(store.flushAutoSlug(entry.slug)).toBe("about-2");
+
+    const other = store.addPage(null);
+
+    store.setTitle(other.slug, "   ");
+
+    expect(store.getManifest().some((item) => item.slug === other.slug)).toBe(true);
+});

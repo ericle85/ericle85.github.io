@@ -27,6 +27,17 @@ function navigate(slug: string): void {
     }
 }
 
+function replaceUrl(slug: string): void {
+    let path = `/${slug}`;
+    if (slug === "home") {
+        path = "/";
+    }
+    if (globalThis.location.pathname === path) {
+        return;
+    }
+    globalThis.history.replaceState(null, "", path);
+}
+
 function unsubscribe(update: () => void): void {
     globalThis.removeEventListener("popstate", update);
     listeners.delete(update);
@@ -43,4 +54,4 @@ function useSlug(): string {
     return slug;
 }
 
-export { slugFromPathname, navigate, useSlug };
+export { slugFromPathname, navigate, replaceUrl, useSlug };

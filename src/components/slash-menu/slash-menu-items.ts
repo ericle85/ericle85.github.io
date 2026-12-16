@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { isListType } from "../blocks/list";
-import { addPage } from "../../lib/store";
+import { addPage, flushAutoSlug, resolveSlug } from "../../lib/store";
 
 interface SlashItem {
     id: string;
@@ -239,7 +239,8 @@ function listItemDepthAt($after: ResolvedPos): number {
 }
 
 function subpageAction(editor: Editor, currentSlug: string): void {
-    const entry = addPage(currentSlug);
+    const parent = flushAutoSlug(resolveSlug(currentSlug));
+    const entry = addPage(parent);
     editor
         .chain()
         .focus()

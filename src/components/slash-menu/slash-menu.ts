@@ -176,7 +176,14 @@ function typedSlashTransaction(transaction: Transaction): boolean {
     return transactionInsertedSlash(transaction);
 }
 
-function createSlashMenuExtension(editor: Editor, currentSlug: string): Plugin {
+function resolveCurrentSlug(source: string | (() => string)): string {
+    if (typeof source === "function") {
+        return source();
+    }
+    return source;
+}
+
+function createSlashMenuExtension(editor: Editor, currentSlug: string | (() => string)): Plugin {
     const state: MenuState = {
         popup: null,
         items: [],
@@ -188,13 +195,13 @@ function createSlashMenuExtension(editor: Editor, currentSlug: string): Plugin {
         editor,
         char: "/",
         shouldShow: ({ transaction }) => state.popup !== null || typedSlashTransaction(transaction),
-        items: ({ query }) => filterSlashItems(slashItems(currentSlug), query),
+        items: ({ query }) => filterSlashItems(slashItems(resolveCurrentSlug(currentSlug)), query),
         command: ({ editor: target, range, props }) => pickSlashItem(target, range, props),
         render: () => createRenderer(state),
     });
 }
 
-function registerSlashMenu(editor: Editor, currentSlug: string): void {
+function registerSlashMenu(editor: Editor, currentSlug: string | (() => string)): void {
     editor.registerPlugin(createSlashMenuExtension(editor, currentSlug), (plugin, plugins) => [plugin, ...plugins]);
 }
 

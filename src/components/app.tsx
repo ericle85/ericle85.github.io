@@ -9,8 +9,18 @@ import {
     useSyncExternalStore,
 } from "react";
 import { breadcrumbTrail } from "../lib/nav";
-import { navigate, useSlug } from "../lib/router";
-import { ensureLoaded, getDoc, getManifest, loadDoc, setDoc, subscribe } from "../lib/store";
+import { navigate, replaceUrl, useSlug } from "../lib/router";
+import {
+    ensureLoaded,
+    flushAutoSlug,
+    getDoc,
+    getManifest,
+    loadDoc,
+    resolveSlug,
+    setDoc,
+    subscribe,
+    wasRenamed,
+} from "../lib/store";
 import { Breadcrumbs } from "./breadcrumbs";
 import { indentText, outdentText } from "./editor/indent";
 import { PageEditor } from "./editor/page-editor";
@@ -164,21 +174,18 @@ function attachKeydownHandler(
         globalThis.removeEventListener("keydown", onEscape);
     };
 }
-
 function editButtonLabel(editing: boolean): string {
     if (editing) {
         return "✓";
     }
     return "✏️";
 }
-
 function editAriaLabel(editing: boolean): string {
     if (editing) {
         return "done editing";
     }
     return "edit page";
 }
-
 function EditButton({ editing, onToggle }: { editing: boolean; onToggle: () => void }): ReactElement {
     return (
         <button className="edit-btn" type="button" onClick={onToggle} aria-label={editAriaLabel(editing)}>
@@ -186,7 +193,6 @@ function EditButton({ editing, onToggle }: { editing: boolean; onToggle: () => v
         </button>
     );
 }
-
 function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     navigate("home");
@@ -231,20 +237,28 @@ function bodyItems(options: BodyOptions): ReactElement[] {
 }
 
 export default function App(): ReactElement {
-    const slug = useSlug();
+    const routeSlug = useSlug();
+    const slug = resolveSlug(routeSlug);
     const manifest = useSyncExternalStore(subscribe, getManifest);
     const [page, setPage] = useState<PageState | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [editing, setEditing] = useState(false);
     const editorRef = useRef<Editor | null>(null);
+    const previousSlug = useRef(slug);
 
     useEffect(() => {
-        setEditing(false);
+        const renamed = wasRenamed(previousSlug.current, slug);
+        previousSlug.current = slug;
+        if (!renamed) {
+            setEditing(false);
+        }
+        replaceUrl(slug);
         setNotFound(false);
         const state: LoadState = { cancelled: false };
         loadAndApply(slug, state, { setPage, setNotFound });
         return () => {
             state.cancelled = true;
+            flushAutoSlug(slug);
         };
     }, [slug]);
 
@@ -263,11 +277,12 @@ export default function App(): ReactElement {
     }, [editing]);
 
     const handleDocChange = (doc: JSONContent) => {
-        setDoc(slug, doc);
-        setPage({ slug, doc });
+        const target = resolveSlug(slug);
+        setDoc(target, doc);
+        setPage({ slug: target, doc });
     };
 
-    const ready = page?.slug === slug;
+    const ready = page?.slug === slug || wasRenamed(page?.slug ?? "", slug);
     const trail = breadcrumbTrail(manifest, slug);
     const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
     const body = bodyItems({ notFound, ready, page, slug, title, editing, editorRef, onDocChange: handleDocChange });
