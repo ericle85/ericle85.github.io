@@ -8,7 +8,7 @@ function loadStyles() {
     style.textContent = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     window.document.head.append(style);
     window.document.body.innerHTML =
-        '<div class="app"><input class="page-title"><div class="ProseMirror"><h1>Title</h1><p>Text</p><ul><li>Item</li></ul></div></div>';
+        '<div class="app"><input class="page-title"><div class="ProseMirror"><h1>Title</h1><p>Text</p><a data-subpage="a">A</a><a data-subpage="b">B</a><ul><li>Item</li></ul></div></div>';
     const rules = [...window.document.styleSheets[0]!.cssRules] as unknown as {
         selectorText?: string;
         style: CSSStyleDeclaration;
@@ -80,4 +80,12 @@ test("list rows and ghost placeholders keep their text inset", () => {
     expect(pixels(li.paddingRight)).toBe(20);
     expect(pixels(bullet.left)).toBe(6);
     expect(pixels(ghost.left)).toBe(6);
+});
+
+test("page blocks stack on their own lines", () => {
+    const { window, rules } = loadStyles();
+    const subpage = ruleStyle(rules, "a[data-subpage]");
+
+    expect(subpage.display).toBe("block");
+    expect(window.getComputedStyle(window.document.querySelector("a[data-subpage]")!).display).toBe("block");
 });
