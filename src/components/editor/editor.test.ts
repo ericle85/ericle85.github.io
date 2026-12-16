@@ -101,6 +101,7 @@ test("redoing a typed / does not open the popup", async () => {
     const editor = makeEditor();
     registerSlashMenu(editor, "home");
     await typeSlash(editor);
+
     expect(domDocument.querySelector(".slash-menu")).not.toBeNull();
 
     editor.commands.undo();

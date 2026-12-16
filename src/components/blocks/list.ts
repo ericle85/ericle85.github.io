@@ -1,8 +1,33 @@
 import type { Editor } from "@tiptap/core";
 import { ListItem as TiptapListItem } from "@tiptap/extension-list";
-import { TextSelection } from "@tiptap/pm/state";
+import type { Node } from "@tiptap/pm/model";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
 
 const listGhostText = "List";
+
+function emptyListItem(node: Node): boolean {
+    return node.type.name === "listItem" && node.childCount === 0;
+}
+
+function emptyListPrune(state: EditorState): Transaction | null {
+    const { doc, tr } = state;
+    const empties: [number, number][] = [];
+    doc.descendants((node, pos) => {
+        const emptyList =
+            (node.type.name === "bulletList" || node.type.name === "orderedList") &&
+            (node.childCount === 0 || [...node.children].every(emptyListItem));
+        if (emptyList || emptyListItem(node)) {
+            empties.push([pos, node.nodeSize]);
+        }
+    });
+    for (const [pos, size] of empties.sort((a, b) => b[0] - a[0])) {
+        tr.delete(pos, pos + size);
+    }
+    if (!tr.docChanged) {
+        return null;
+    }
+    return tr;
+}
 
 function listBackspace(editor: Editor): boolean {
     const { state } = editor;
@@ -29,6 +54,16 @@ function listBackspace(editor: Editor): boolean {
 function listEnter(editor: Editor): boolean {
     const { state } = editor;
     const { $from } = state.selection;
+    if (state.selection instanceof NodeSelection && $from.parent.type.name === "listItem") {
+        const item = $from.parent;
+        return editor.commands.command(({ tr, dispatch }) => {
+            const pos = $from.after();
+            tr.insert(pos, item.type.create(null, [state.schema.nodes.paragraph!.create()]));
+            tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)));
+            dispatch?.(tr);
+            return true;
+        });
+    }
     const childBlock =
         $from.depth >= 2 &&
         $from.node(-1).type.name === "listItem" &&
@@ -73,6 +108,14 @@ const ListItem = TiptapListItem.extend({
     content: "paragraph? block*",
     addKeyboardShortcuts() {
         return listShortcuts(this.editor);
+    },
+    addProseMirrorPlugins() {
+        return [
+            new Plugin({
+                key: new PluginKey("emptyListPrune"),
+                appendTransaction: (_trs, _oldState, newState) => emptyListPrune(newState),
+            }),
+        ];
     },
 });
 

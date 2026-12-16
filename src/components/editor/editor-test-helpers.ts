@@ -121,6 +121,10 @@ function isMiddleParagraph(node: PMNode): boolean {
     return node.type.name === "paragraph" && node.textContent === "middle";
 }
 
+function blockPosition(doc: PMNode, name: string): number {
+    return docEntries(doc).find((entry) => entry.node.type.name === name)?.pos ?? -1;
+}
+
 function middleParagraph(doc: PMNode): { pos: number; size: number } {
     const match = topLevelEntries(doc).find((entry) => isMiddleParagraph(entry.node)) ?? null;
     if (match === null) {
@@ -146,5 +150,6 @@ export {
     orderedList,
     emptyTextblockPositions,
     listItemTextblockPositions,
+    blockPosition,
     middleParagraph,
 };

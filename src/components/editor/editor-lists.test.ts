@@ -1,16 +1,52 @@
 import { expect, test } from "bun:test";
+import { NodeSelection } from "@tiptap/pm/state";
 import {
+    blockPosition,
     bulletList,
     docJson,
     itemTexts,
     keydown,
+    listItem,
     middleParagraph,
     orderedItem,
     orderedList,
     paraText,
+    subpage,
     typeListMarker,
 } from "./editor-test-helpers";
 import { makeEditor } from "./editor-test-setup";
+
+test("Enter on a page block inside a list item creates a new list item below it", () => {
+    const list = bulletList([listItem([subpage("home")]), listItem([paraText("two")])]);
+    const editor = makeEditor({ type: "doc", content: [list] });
+    editor.commands.setTextSelection(1);
+    keydown(editor, "ArrowDown");
+
+    expect(editor.state.selection instanceof NodeSelection).toBe(true);
+
+    keydown(editor, "Enter");
+    const items = docJson(editor).content?.[0]?.content ?? [];
+
+    expect(items).toHaveLength(3);
+    expect(items[0]?.content?.[0]).toMatchObject({ type: "subpage" });
+    expect(items[1]?.content).toEqual([{ type: "paragraph", attrs: { indent: 0 } }]);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+
+    editor.destroy();
+});
+
+test("deleting the last block in a list item removes the empty item", () => {
+    const list = orderedList([listItem([subpage("home")])]);
+    const editor = makeEditor({ type: "doc", content: [paraText("hello"), list] });
+    const subpagePos = blockPosition(editor.state.doc, "subpage");
+    editor.view.dispatch(editor.state.tr.delete(subpagePos, subpagePos + 1));
+    const content = docJson(editor).content ?? [];
+
+    expect(content).toHaveLength(1);
+    expect(content[0]?.type).toBe("paragraph");
+
+    editor.destroy();
+});
 
 test("deleting a block between two ordered lists merges them and renumbers", () => {
     const content = [
