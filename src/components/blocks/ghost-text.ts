@@ -6,6 +6,7 @@ import type { BlockGhostText } from "./block";
 import { headerGhostText } from "./header";
 import { listGhostText } from "./list";
 import { textGhostText } from "./text";
+import { pagePickerState } from "../slash-menu/page-picker";
 
 const blockGhostTexts: Record<string, BlockGhostText> = {
     paragraph: textGhostText,
@@ -33,10 +34,13 @@ interface GhostTarget {
     selection: Selection;
 }
 
-function ghostDecoration(target: GhostTarget): Decoration | null {
+function ghostDecoration(target: GhostTarget, pickerPos: number): Decoration | null {
     const { node, pos, parent, selection } = target;
     if (!node.isTextblock || node.content.size > 0) {
         return null;
+    }
+    if (pos === pickerPos) {
+        return Decoration.node(pos, pos + node.nodeSize, { "data-ghost": "Page" });
     }
     if (node.type.name !== "heading" && !withinSelection(node, pos, selection)) {
         return null;
@@ -48,13 +52,13 @@ function ghostDecoration(target: GhostTarget): Decoration | null {
     return Decoration.node(pos, pos + node.nodeSize, { "data-ghost": ghost });
 }
 
-function createGhostDecorations(doc: PMNode, selection: Selection): DecorationSet {
+function createGhostDecorations(doc: PMNode, selection: Selection, pickerPos: number): DecorationSet {
     if (!(selection instanceof TextSelection)) {
         return DecorationSet.empty;
     }
     const found: Decoration[] = [];
     doc.descendants((node, pos, parent) => {
-        const decoration = ghostDecoration({ node, pos, parent, selection });
+        const decoration = ghostDecoration({ node, pos, parent, selection }, pickerPos);
         if (decoration) {
             found.push(decoration);
         }
@@ -66,7 +70,12 @@ function focusedGhostDecorations(editor: Editor, doc: PMNode, selection: Selecti
     if (!editor.isFocused) {
         return DecorationSet.empty;
     }
-    return createGhostDecorations(doc, selection);
+    const picker = pagePickerState(editor.state);
+    let pickerPos = -1;
+    if (picker?.active) {
+        pickerPos = picker.blockPos;
+    }
+    return createGhostDecorations(doc, selection, pickerPos);
 }
 
 function ghostTextPlugin(editor: Editor): Plugin {

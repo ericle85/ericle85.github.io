@@ -2,7 +2,7 @@ import { sleep } from "bun";
 import { expect, test } from "bun:test";
 import { TextSelection } from "@tiptap/pm/state";
 import { Block } from "../components/blocks/block";
-import { getDoc, getTitle } from "../lib/store";
+import { getDoc, getManifest, getTitle, setManifest } from "../lib/store";
 import { insertBlockAtTop } from "../lib/editor";
 import { isSlashMenuOpen, registerSlashMenu } from "../components/slash-menu/slash-menu";
 import { slashItems } from "../components/slash-menu/slash-menu-items";
@@ -20,6 +20,7 @@ import {
     paraText,
     subpage,
     typeSlash,
+    typeTextInput,
 } from "./editor-test-helpers";
 import { domDocument, domWindow, makeEditor } from "./editor-test-setup";
 
@@ -229,6 +230,7 @@ test("subpage slash action inside a list item gives the caret line its own item"
     editor.commands.setTextSelection(emptyItemPos);
     const subpageItem = slashItems("home").find((item) => item.id === "subpage");
     subpageItem?.action(editor);
+    keydown(editor, "Enter");
     const items = docJson(editor).content?.[0]?.content ?? [];
 
     expect(items).toHaveLength(3);
@@ -335,16 +337,27 @@ test("insertBlockAtTop pushes existing blocks down and puts the cursor in the ne
     editor.destroy();
 });
 
-test("subpage slash action creates a page and inserts a reference", () => {
+test("subpage slash action opens the page picker and choosing new page inserts a reference", () => {
     const editor = makeEditor();
+    editor.view.dom.focus();
     registerSlashMenu(editor, "home");
     const subpageItem = slashItems("home").find((item) => item.id === "subpage");
 
     expect(subpageItem).toBeDefined();
 
     subpageItem?.action(editor);
+
+    const popup = domDocument.querySelector(".slash-menu");
+
+    expect(popup).not.toBeNull();
+    expect(popup?.querySelector(".slash-item-title")?.textContent).toBe("New page");
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("page");
+
+    keydown(editor, "Enter");
+
     const doc = docJson(editor);
 
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
     expect(JSON.stringify(doc)).toContain('"subpage"');
 
     const slug = String(doc.content?.[0]?.attrs?.slug ?? "");
@@ -353,6 +366,73 @@ test("subpage slash action creates a page and inserts a reference", () => {
     expect(getTitle(slug)).toBe("Untitled");
     expect(doc.content?.[1]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+
+    editor.destroy();
+});
+
+test("page picker lists pages after /page enter, filters by title, and links an existing page", async () => {
+    const previous = getManifest();
+    setManifest([
+        { slug: "about", title: "About", parent: null },
+        { slug: "projects", title: "Projects", parent: null },
+    ]);
+    try {
+        const editor = makeEditor();
+        editor.view.dom.focus();
+        registerSlashMenu(editor, "home");
+        await typeSlash(editor);
+        editor.commands.insertContentAt({ from: editor.state.selection.from, to: editor.state.selection.from }, "page");
+        await sleep(50);
+        keydown(editor, "Enter");
+        await sleep(20);
+
+        const popup = domDocument.querySelector(".slash-menu");
+        const titles = Array.from(popup?.querySelectorAll(".slash-item-title") ?? [], (node) => node.textContent);
+
+        expect(titles).toEqual(["New page", "About", "Projects"]);
+        expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("page");
+
+        typeTextInput(editor, "pro");
+        const filteredTitles = Array.from(
+            popup?.querySelectorAll(".slash-item-title") ?? [],
+            (node) => node.textContent,
+        );
+
+        expect(filteredTitles).toEqual(["New page", "Projects"]);
+
+        keydown(editor, "ArrowDown");
+        keydown(editor, "Enter");
+        await sleep(20);
+
+        const doc = docJson(editor);
+
+        expect(domDocument.querySelector(".slash-menu")).toBeNull();
+        expect(doc.content?.[0]).toMatchObject({ type: "subpage", attrs: { slug: "projects" } });
+        expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Press / to insert blocks");
+
+        editor.destroy();
+    } finally {
+        setManifest(previous);
+    }
+});
+
+test("escape closes the page picker and keeps the caret in the block", async () => {
+    const editor = makeEditor();
+    editor.view.dom.focus();
+    registerSlashMenu(editor, "home");
+    slashItems("home")
+        .find((item) => item.id === "subpage")
+        ?.action(editor);
+
+    expect(domDocument.querySelector(".slash-menu")).not.toBeNull();
+    expect(isSlashMenuOpen()).toBe(true);
+
+    keydown(editor, "Escape");
+
+    expect(domDocument.querySelector(".slash-menu")).toBeNull();
+    expect(isSlashMenuOpen()).toBe(false);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Press / to insert blocks");
 
     editor.destroy();
 });

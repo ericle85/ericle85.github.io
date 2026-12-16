@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { isListType } from "../blocks/list";
-import { addPage, flushAutoSlug, resolveSlug } from "../../lib/store";
+import { openPagePicker } from "./page-picker";
 
 interface SlashItem {
     id: string;
@@ -36,11 +36,6 @@ function insertBlockBelowCurrent(editor: Editor, node: ProseMirrorNode): void {
         tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1), 1));
     }
     editor.view.dispatch(tr);
-}
-
-interface SubpageTarget {
-    slug: string;
-    pos: number;
 }
 
 interface ListSplitContext {
@@ -184,89 +179,11 @@ function dividerItem(): SlashItem {
     };
 }
 
-function applyCaretSelection(tr: Transaction, liPos: number, dispatch: ((tr: Transaction) => void) | null): void {
-    if (!dispatch) {
-        return;
-    }
-    tr.setSelection(TextSelection.near(tr.doc.resolve(liPos + 4)));
-    dispatch(tr);
-}
-
-function isMergeableCaretLine(li: ProseMirrorNode): boolean {
-    return (
-        li.childCount === 2 &&
-        li.firstChild?.type.name === "subpage" &&
-        li.lastChild?.type.name === "paragraph" &&
-        li.lastChild.content.size === 0
-    );
-}
-
-function insertCaretIntoListItem(editor: Editor, li: ProseMirrorNode, liPos: number): void {
-    const caretLine = li.lastChild!.type;
-    editor.commands.command(({ tr, dispatch }) => {
-        tr.delete(liPos + 2, liPos + 4);
-        tr.insert(liPos + 2, li.type.create(null, [caretLine.create()]));
-        applyCaretSelection(tr, liPos, dispatch ?? null);
-        return true;
-    });
-}
-
-function mergeCaretIntoListItem(editor: Editor, $after: ResolvedPos, liDepth: number): boolean {
-    const li = $after.node(liDepth);
-    if (!isMergeableCaretLine(li)) {
-        return false;
-    }
-    insertCaretIntoListItem(editor, li, $after.before(liDepth));
-    return true;
-}
-
-function markSubpage(node: ProseMirrorNode, at: number, target: SubpageTarget): void {
-    if (target.pos !== -1 || node.type.name !== "subpage" || node.attrs.slug !== target.slug) {
-        return;
-    }
-    target.pos = at;
-}
-
-function findSubpagePos(editor: Editor, slug: string): number {
-    const target: SubpageTarget = { slug, pos: -1 };
-    editor.state.doc.descendants((node, at) => markSubpage(node, at, target));
-    return target.pos;
-}
-
-function listItemDepthAt($after: ResolvedPos): number {
-    const depths = Array.from({ length: $after.depth }, (_, index) => $after.depth - index);
-    return depths.find((depth) => $after.node(depth).type.name === "listItem") ?? -1;
-}
-
-function subpageAction(editor: Editor, currentSlug: string): void {
-    const parent = flushAutoSlug(resolveSlug(currentSlug));
-    const entry = addPage(parent);
-    editor
-        .chain()
-        .focus()
-        .insertContent({ type: "subpage", attrs: { slug: entry.slug } })
-        .run();
-    const pos = findSubpagePos(editor, entry.slug);
-    if (pos === -1) {
-        return;
-    }
-    const after = pos + 1;
-    if (!editor.state.doc.nodeAt(after)?.isTextblock) {
-        editor.chain().insertContentAt(after, { type: "paragraph" }).run();
-    }
-    const $after = editor.state.doc.resolve(after);
-    const liDepth = listItemDepthAt($after);
-    if (liDepth > 0 && mergeCaretIntoListItem(editor, $after, liDepth)) {
-        return;
-    }
-    editor.commands.setTextSelection(after + 1);
-}
-
 function subpageItem(currentSlug: string): SlashItem {
     return {
         id: "subpage",
         title: "Page",
-        action: (editor) => subpageAction(editor, currentSlug),
+        action: (editor) => openPagePicker(editor, currentSlug),
     };
 }
 

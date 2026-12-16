@@ -4,6 +4,8 @@ import type { Slice } from "@tiptap/pm/model";
 import type { Plugin, Transaction } from "@tiptap/pm/state";
 import { Suggestion, exitSuggestion, type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { filterSlashItems, slashItems, type SlashItem } from "./slash-menu-items";
+import { createMenuPopup, footerElement, menuItemButton } from "./menu-popup";
+import { isPagePickerOpen, registerPagePicker } from "./page-picker";
 
 interface MenuState {
     popup: HTMLDivElement | null;
@@ -16,45 +18,7 @@ interface MenuState {
 let openMenus = 0;
 
 function isSlashMenuOpen(): boolean {
-    return openMenus > 0;
-}
-
-function itemClassName(active: boolean): string {
-    if (active) {
-        return "slash-item active";
-    }
-    return "slash-item";
-}
-
-function footerElement(): HTMLDivElement {
-    const footer = document.createElement("div");
-    footer.className = "slash-footer";
-    const label = document.createElement("span");
-    label.textContent = "Close menu";
-    const key = document.createElement("span");
-    key.className = "slash-key";
-    key.textContent = "esc";
-    footer.append(label, key);
-    return footer;
-}
-
-function itemButton(state: MenuState, index: number): HTMLButtonElement {
-    const item = state.items[index]!;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = itemClassName(index === state.activeIndex);
-    const title = document.createElement("span");
-    title.className = "slash-item-title";
-    title.textContent = item.title;
-    button.append(title);
-    if (item.hint) {
-        const hint = document.createElement("span");
-        hint.className = "slash-item-hint";
-        hint.textContent = item.hint;
-        button.append(hint);
-    }
-    button.addEventListener("click", () => state.currentProps?.command(item));
-    return button;
+    return openMenus > 0 || isPagePickerOpen();
 }
 
 function renderList(state: MenuState): void {
@@ -64,16 +28,17 @@ function renderList(state: MenuState): void {
     }
     popup.innerHTML = "";
     for (let index = 0; index < state.items.length; index += 1) {
-        popup.append(itemButton(state, index));
+        const item = state.items[index]!;
+        popup.append(
+            menuItemButton({
+                title: item.title,
+                hint: item.hint,
+                active: index === state.activeIndex,
+                onClick: () => state.currentProps?.command(item),
+            }),
+        );
     }
     popup.append(footerElement());
-}
-
-function createMenuPopup(): HTMLDivElement {
-    const popup = document.createElement("div");
-    popup.className = "slash-menu";
-    popup.addEventListener("mousedown", (event) => event.preventDefault());
-    return popup;
 }
 
 function handleStart(state: MenuState, props: SuggestionProps<SlashItem>): void {
@@ -202,6 +167,7 @@ function createSlashMenuExtension(editor: Editor, currentSlug: string | (() => s
 }
 
 function registerSlashMenu(editor: Editor, currentSlug: string | (() => string)): void {
+    registerPagePicker(editor);
     editor.registerPlugin(createSlashMenuExtension(editor, currentSlug), (plugin, plugins) => [plugin, ...plugins]);
 }
 

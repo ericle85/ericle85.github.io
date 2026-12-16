@@ -12,6 +12,12 @@ async function typeSlash(editor: Editor): Promise<void> {
     await sleep(50);
 }
 
+function typeTextInput(editor: Editor, text: string): void {
+    const { from } = editor.state.selection;
+    const apply = () => editor.state.tr;
+    editor.view.someProp("handleTextInput", (handler) => handler(editor.view, from, from, text, apply));
+}
+
 async function typeListMarker(editor: Editor, marker: string): Promise<void> {
     editor.commands.focus();
     editor.commands.insertContentAt({ from: 1, to: 1 }, marker, { applyInputRules: true });
@@ -136,6 +142,7 @@ function middleParagraph(doc: PMNode): { pos: number; size: number } {
 export {
     keydown,
     typeSlash,
+    typeTextInput,
     typeListMarker,
     orderedItem,
     docJson,
