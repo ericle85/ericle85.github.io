@@ -167,7 +167,13 @@ test("drag handle centers on short blocks like the divider instead of the line h
         cleanup = registerDragHandle(editor);
         const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
         setRectBox(editor.view.dom, { top: 0, bottom: 1000 });
-        applyRects([...editor.view.dom.children], [{ top: 0, bottom: 40 }, { top: 100, bottom: 101 }]);
+        applyRects(
+            [...editor.view.dom.children],
+            [
+                { top: 0, bottom: 40 },
+                { top: 100, bottom: 101 },
+            ],
+        );
 
         mouse(editor.view.dom, "mousemove", 100);
 

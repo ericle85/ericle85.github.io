@@ -129,7 +129,9 @@ const dragSelectedScript = `(() => {
     };
 })()`;
 
-async function forwardAction({ browser }: PerformContext): Promise<void> { await browser.eval("history.forward()"); }
+async function forwardAction({ browser }: PerformContext): Promise<void> {
+    await browser.eval("history.forward()");
+}
 
 async function renameAction({ browser, state }: PerformContext): Promise<void> {
     await browser.click(title);

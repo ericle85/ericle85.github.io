@@ -1,7 +1,13 @@
 import { beforeEach, expect, test } from "bun:test";
 import { sleep } from "bun";
 import { registerDragHandle } from "../components/drag-handle/drag-handle";
-import { blockEls, dragIndices, markSelected, moveSelected, selectedIndices } from "../components/editor/block-selection";
+import {
+    blockEls,
+    dragIndices,
+    markSelected,
+    moveSelected,
+    selectedIndices,
+} from "../components/editor/block-selection";
 import { selectionRows } from "../components/editor/selection-rows";
 import { registerSelectionRect } from "../components/editor/selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";

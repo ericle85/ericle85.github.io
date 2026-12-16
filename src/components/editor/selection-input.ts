@@ -2,7 +2,15 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { isSlashMenuOpen } from "../slash-menu/slash-menu";
-import { blockEls, clearCaret, clearSelection, deleteSelected, hidePointer, markSelected, selectedIndices } from "./block-selection";
+import {
+    blockEls,
+    clearCaret,
+    clearSelection,
+    deleteSelected,
+    hidePointer,
+    markSelected,
+    selectedIndices,
+} from "./block-selection";
 import { selectionRows } from "./selection-rows";
 
 interface SelectionInput {

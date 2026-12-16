@@ -1,5 +1,13 @@
 import type { Editor } from "@tiptap/core";
-import { clearCaret, hidePointer, markSelected, moveSelected, nestedDropFor, selectedDropIndex, type SelectionDrop } from "../editor/block-selection";
+import {
+    clearCaret,
+    hidePointer,
+    markSelected,
+    moveSelected,
+    nestedDropFor,
+    selectedDropIndex,
+    type SelectionDrop,
+} from "../editor/block-selection";
 import { showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
 import { ownRowRect, selectionRows } from "../editor/selection-rows";
 import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
