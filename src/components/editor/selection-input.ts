@@ -1,11 +1,13 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { isSlashMenuOpen } from "../slash-menu/slash-menu";
 import { blockEls, clearSelection, deleteSelected, markSelected, selectedIndices } from "./block-selection";
 import { selectionRows } from "./selection-rows";
 
 interface SelectionInput {
     mouseDown: (event: MouseEvent) => boolean;
+    clickBlock: (event: MouseEvent, row: number) => void;
     keyDown: (event: KeyboardEvent) => boolean;
 }
 
@@ -153,6 +155,15 @@ function handleArrow(editor: Editor, range: RangeControls, event: KeyboardEvent)
     return true;
 }
 
+function clickBlock(editor: Editor, event: MouseEvent, row: number): void {
+    clearSelection(editor);
+    const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+    const rows = selectionRows(editor.state.doc);
+    const pos = coords?.pos ?? rows[row]?.pos ?? rows[0]?.pos ?? 0;
+    const selection = TextSelection.near(editor.state.doc.resolve(pos));
+    editor.chain().focus().setTextSelection({ from: selection.from, to: selection.to }).run();
+}
+
 function createSelectionInput(editor: Editor): SelectionInput {
     const range = createRange(editor);
     const mouseDown = (event: MouseEvent): boolean => {
@@ -188,7 +199,7 @@ function createSelectionInput(editor: Editor): SelectionInput {
         }
         return (event.key === "Backspace" || event.key === "Delete") && deleteSelected(editor);
     };
-    return { mouseDown, keyDown };
+    return { mouseDown, clickBlock: (event, row) => clickBlock(editor, event, row), keyDown };
 }
 
 export { createSelectionInput, type SelectionInput };

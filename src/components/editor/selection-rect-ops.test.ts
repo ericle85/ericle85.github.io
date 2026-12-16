@@ -49,6 +49,24 @@ test("deleting every block leaves a single empty paragraph", () => {
     editor.destroy();
 });
 
+test("clicking a selected block clears the selection and places the cursor in it", () => {
+    const editor = makeEditor();
+    fakeRects(editor);
+    const { stop } = registerSelectionRect(editor);
+
+    editor.commands.setTextSelection(4);
+    rectSelect(editor, 0, 30);
+    const before = [...editor.view.dom.children];
+    mouse({ type: "mousedown", x: 50, y: 10, target: before[0] as HTMLElement });
+    mouse({ type: "mouseup", x: 50, y: 10, target: before[0] as HTMLElement });
+
+    expect(editor.view.dom.querySelector(".selected-block")).toBeNull();
+    expect(editor.state.selection.from).toBeLessThanOrEqual(2);
+
+    stop();
+    editor.destroy();
+});
+
 test("dragging selected blocks reorders them and keeps the selection", () => {
     const editor = makeEditor();
     fakeRects(editor);

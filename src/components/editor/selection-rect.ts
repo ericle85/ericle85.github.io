@@ -27,7 +27,7 @@ interface DragState {
     moved: boolean;
     belowLast: boolean;
     before: number[];
-    blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; doc: PMNode } | null;
+    blockDrag: { ghost: HTMLElement; move: MoveGhost; indices: number[]; row: number; doc: PMNode } | null;
 }
 
 interface RectContext {
@@ -149,6 +149,9 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
     if (!state.moved && !blockDrag) {
         clearSelection(ctx.editor);
     }
+    if (!state.moved && blockDrag) {
+        ctx.input.clickBlock(event, blockDrag.row);
+    }
     if (state.moved && blockDrag) {
         event.preventDefault();
         finishBlockDrag(ctx, blockDrag, event);
@@ -189,7 +192,8 @@ function beginRectDrag(ctx: RectContext, event: MouseEvent, blockDrag: DragState
 
 function grabSelected(ctx: RectContext, event: MouseEvent, block: HTMLElement): boolean {
     const els = blockEls(ctx.editor);
-    const indices = dragIndices(ctx.editor, els.indexOf(block));
+    const row = els.indexOf(block);
+    const indices = dragIndices(ctx.editor, row);
     const [first, ...rest] = indices.map((selected) => els[selected]!);
     if (event.button !== 0 || ctx.state.dragging || !first) {
         return false;
@@ -200,6 +204,7 @@ function grabSelected(ctx: RectContext, event: MouseEvent, block: HTMLElement): 
     beginRectDrag(ctx, event, {
         ghost,
         indices,
+        row,
         doc: ctx.editor.state.doc,
         move: liftGhost(ghost, [first, ...rest], event),
     });
