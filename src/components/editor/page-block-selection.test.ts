@@ -28,6 +28,29 @@ test("a page block is selected when the rectangle covers only its empty space", 
     editor.destroy();
 });
 
+test("the cursor highlights the divider it lands on and drops it when leaving", () => {
+    const editor = makeEditor({
+        type: "doc",
+        content: [
+            { type: "paragraph", content: [{ type: "text", text: "a" }] },
+            { type: "horizontalRule" },
+            { type: "paragraph", content: [{ type: "text", text: "b" }] },
+        ],
+    });
+    const divider = editor.view.dom.children[1] as HTMLElement;
+    const dividerPos = editor.state.doc.child(0).nodeSize;
+
+    editor.commands.setNodeSelection(dividerPos);
+
+    expect(divider.classList.contains("selected-block")).toBe(true);
+
+    editor.commands.setTextSelection(1);
+
+    expect(divider.classList.contains("selected-block")).toBe(false);
+
+    editor.destroy();
+});
+
 test("the cursor highlights the page block it lands on and drops it when leaving", () => {
     const editor = makeEditor({
         type: "doc",

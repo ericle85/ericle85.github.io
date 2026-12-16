@@ -212,8 +212,9 @@ h1.page-title:empty::before {
 
 .ProseMirror hr {
     border: none;
-    border-top: 1px solid #e3e2e0;
-    margin: 1.2em 0;
+    height: 1.2em;
+    margin: 0.6em 0;
+    background: linear-gradient(#e3e2e0, #e3e2e0) center / 100% 1px no-repeat;
 }
 
 a[data-subpage] {
@@ -269,6 +270,10 @@ a[data-subpage]:hover {
 
 .ProseMirror .selected-block {
     background: rgba(35, 131, 226, 0.16);
+}
+
+.ProseMirror hr.selected-block {
+    background: rgba(35, 131, 226, 0.16) linear-gradient(#e3e2e0, #e3e2e0) center / 100% 1px no-repeat;
 }
 
 .ProseMirror a[data-subpage].selected-block {

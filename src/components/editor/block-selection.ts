@@ -50,9 +50,11 @@ function blockPlugin(key: PluginKey<Set<number>>, className: string): Plugin<Set
     });
 }
 
-function cursorPageBlock(state: EditorState): DecorationSet {
+const cursorBlockNames = new Set(["subpage", "horizontalRule"]);
+
+function cursorBlock(state: EditorState): DecorationSet {
     const { selection } = state;
-    if (!(selection instanceof NodeSelection) || selection.node.type.name !== "subpage") {
+    if (!(selection instanceof NodeSelection) || !cursorBlockNames.has(selection.node.type.name)) {
         return DecorationSet.empty;
     }
     return DecorationSet.create(state.doc, [
@@ -66,7 +68,7 @@ const BlockSelection = Extension.create({
         return [
             blockPlugin(SELECTION_KEY, "selected-block"),
             blockPlugin(DRAGGING_KEY, "dragging"),
-            new Plugin({ props: { decorations: cursorPageBlock } }),
+            new Plugin({ props: { decorations: cursorBlock } }),
         ];
     },
 });
