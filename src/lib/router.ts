@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ensureLoaded, getPageList, pageHref, resolvePagePath } from "./store";
+import { combineDisposers, listen, type Disposer } from "./dom";
+import { getPageList, pageHref, resolvePagePath } from "./store";
 
 const listeners = new Set<() => void>();
 
@@ -12,23 +12,27 @@ function pageIdFromPathname(pathname: string): string {
     return pageId;
 }
 
-function navigate(pageId: string): void {
-    globalThis.history.pushState({ pageId }, "", pageHref(pageId));
+function notifyAddressListeners(): void {
     for (const listener of listeners) {
         listener();
     }
 }
 
+function navigate(pageId: string): void {
+    globalThis.history.pushState({ pageId }, "", pageHref(pageId));
+    notifyAddressListeners();
+}
+
+function isKnownPageId(pageId: unknown): pageId is string {
+    return typeof pageId === "string" && getPageList().some((page) => page.slug === pageId);
+}
+
 function readPageIdFromAddress(): string {
     const savedPageId = globalThis.history.state?.pageId;
-    const isValidPageId = typeof savedPageId === "string" && getPageList().some((page) => page.slug === savedPageId);
-
-    if (isValidPageId) {
+    if (isKnownPageId(savedPageId)) {
         return savedPageId;
     }
-
     const pageId = resolvePagePath(pageIdFromPathname(globalThis.location.pathname));
-
     globalThis.history.replaceState({ pageId }, "");
     return pageId;
 }
@@ -36,50 +40,18 @@ function readPageIdFromAddress(): string {
 function replacePageUrl(pageId: string): void {
     const { history, location } = globalThis;
     const correctPath = pageHref(pageId);
-    const addressMatchesPage = history.state?.pageId === pageId;
-    const pathIsOutdated = location.pathname !== correctPath;
-    if (!addressMatchesPage || !pathIsOutdated) {
+    if (history.state?.pageId !== pageId || location.pathname === correctPath) {
         return;
     }
     history.replaceState(history.state, "", correctPath + location.search + location.hash);
 }
 
-function watchAddressChanges(update: () => void): () => void {
-    globalThis.addEventListener("popstate", update);
+function watchAddressChanges(update: () => void): Disposer {
     listeners.add(update);
-    return () => {
-        globalThis.removeEventListener("popstate", update);
+    const stopListening = listen(globalThis, "popstate", update);
+    return combineDisposers(stopListening, () => {
         listeners.delete(update);
-    };
+    });
 }
 
-interface AddressTracking {
-    isTracking: boolean;
-    stopWatching: (() => void) | null;
-}
-
-async function startAddressTracking(tracking: AddressTracking, update: () => void): Promise<void> {
-    await ensureLoaded();
-    if (!tracking.isTracking) {
-        return;
-    }
-    tracking.stopWatching = watchAddressChanges(update);
-    update();
-}
-
-function trackAddress(update: () => void): () => void {
-    const tracking: AddressTracking = { isTracking: true, stopWatching: null };
-    startAddressTracking(tracking, update);
-    return () => {
-        tracking.isTracking = false;
-        tracking.stopWatching?.();
-    };
-}
-
-function usePageId(): string | null {
-    const [knownPageId, setKnownPageId] = useState<string | null>(null);
-    useEffect(() => trackAddress(() => setKnownPageId(readPageIdFromAddress())), []);
-    return knownPageId;
-}
-
-export { pageIdFromPathname, navigate, replacePageUrl, usePageId };
+export { navigate, pageIdFromPathname, readPageIdFromAddress, replacePageUrl, watchAddressChanges };

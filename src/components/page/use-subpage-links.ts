@@ -2,12 +2,15 @@ import { useEffect } from "react";
 import { combineDisposers, listen, listenCapture } from "../../lib/dom";
 import { navigate } from "../../lib/router";
 
-function handleSubpageClick(event: MouseEvent) {
-    const { target } = event;
+function subpageAnchor(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof HTMLElement)) {
-        return;
+        return null;
     }
-    const anchor = target.closest<HTMLElement>("a[data-subpage]");
+    return target.closest<HTMLElement>("a[data-subpage]");
+}
+
+function handleSubpageClick(event: MouseEvent): void {
+    const anchor = subpageAnchor(event.target);
     if (!anchor) {
         return;
     }
@@ -22,8 +25,7 @@ function handleSubpageMousedown(event: MouseEvent): void {
     if (event.button !== 0) {
         return;
     }
-    const { target } = event;
-    if (target instanceof HTMLElement && target.closest("a[data-subpage]")) {
+    if (subpageAnchor(event.target)) {
         event.preventDefault();
     }
 }

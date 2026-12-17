@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
-import { usePageId } from "../lib/router";
 import { useAllPages } from "../lib/store";
 import { Breadcrumbs } from "./page/breadcrumbs";
+import { usePageId } from "./page/use-page-id";
 import { EditButton, RestoreButton } from "./page/page-chrome";
 import { PageBody } from "./page/page-body";
 import { useEditing } from "./page/use-editing";
