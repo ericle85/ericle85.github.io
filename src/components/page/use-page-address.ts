@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Disposer } from "../../lib/dom";
-import { readPageIdFromAddress, watchAddressChanges } from "../../lib/router";
+import { readPageIdFromAddress, replacePageUrl, watchAddressChanges } from "../../lib/router";
 import { ensureLoaded } from "../../lib/store";
 
 interface AddressTracking {
@@ -32,4 +32,14 @@ function usePageId(): string | null {
     return knownPageId;
 }
 
-export { usePageId };
+function replacePageUrlIfReady(pageId: string, ready: boolean): void {
+    if (ready) {
+        replacePageUrl(pageId);
+    }
+}
+
+function usePageUrl(pageId: string, ready: boolean): void {
+    useEffect(() => replacePageUrlIfReady(pageId, ready), [ready, pageId]);
+}
+
+export { usePageId, usePageUrl };

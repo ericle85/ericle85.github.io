@@ -1,12 +1,12 @@
 import type { ReactElement } from "react";
 import { useAllPages } from "../lib/store";
 import { Breadcrumbs } from "./page/breadcrumbs";
-import { usePageId } from "./page/use-page-id";
-import { EditButton, RestoreButton } from "./page/page-chrome";
+import { usePageId, usePageUrl } from "./page/use-page-address";
+import { EditButton } from "./page/edit-button";
+import { RestoreButton } from "./page/restore-button";
 import { PageBody } from "./page/page-body";
 import { useEditing } from "./page/use-editing";
 import { useOpenPage } from "./page/use-open-page";
-import { usePageUrl } from "./page/use-page-url";
 import { useSubpageLinks } from "./page/use-subpage-links";
 
 export default function App(): ReactElement {

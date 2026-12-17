@@ -1,7 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { ReactElement, RefObject } from "react";
 import { PageContent } from "./page-content";
-import { NotFound } from "./page-chrome";
+import { NotFound } from "./not-found";
 import type { PageState } from "./use-open-page";
 
 interface PageBodyProps {
