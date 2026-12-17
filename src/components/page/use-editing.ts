@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
-import { type RefObject, useEffect, useRef, useState } from "react";
-import { attachKeydownHandler } from "../page-keydown";
+import { type RefObject, useRef, useState } from "react";
+import { usePageKeydown } from "./use-page-keydown";
 
 interface PageEditing {
     isEditing: boolean;
@@ -11,7 +11,7 @@ interface PageEditing {
 function useEditing(): PageEditing {
     const [isEditing, setIsEditing] = useState(false);
     const editor = useRef<Editor | null>(null);
-    useEffect(() => attachKeydownHandler(isEditing, editor, () => setIsEditing(false)), [isEditing]);
+    usePageKeydown(isEditing, editor, setIsEditing);
     const toggleEditing = () => setIsEditing((value) => !value);
     return { isEditing, editor, toggleEditing };
 }

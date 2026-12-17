@@ -19,7 +19,7 @@ function canIndent(editor: Editor): boolean {
     return depth > 0 && $from.node(depth).type.name === "listItem" && $from.index(depth) > 0;
 }
 
-function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
+function indentOrOutdent(event: KeyboardEvent, editor: Editor): void {
     event.preventDefault();
     if (event.shiftKey) {
         outdentText(editor);
@@ -28,7 +28,7 @@ function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
     indentText(editor);
 }
 
-function handleGlobalKeydown(event: KeyboardEvent, editor: RefObject<Editor | null>) {
+function handleEditingKeydown(event: KeyboardEvent, editor: RefObject<Editor | null>): void {
     if (event.key !== "Tab") {
         return;
     }
@@ -45,26 +45,29 @@ function handleGlobalKeydown(event: KeyboardEvent, editor: RefObject<Editor | nu
     }
 }
 
+const EDITABLE_SELECTOR = "input, textarea, select, [contenteditable='true']";
+
+function isSelectAllShortcut(event: KeyboardEvent): boolean {
+    return (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "a";
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && target.closest(EDITABLE_SELECTOR) !== null;
+}
+
 function handlePageSelectAll(event: KeyboardEvent, container: HTMLElement | null): boolean {
-    if (!container) {
-        return false;
-    }
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "a") {
-        return false;
-    }
-    const { target } = event;
-    if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) {
+    if (!container || !isSelectAllShortcut(event) || isEditableTarget(event.target)) {
         return false;
     }
     const selection = globalThis.getSelection();
     if (!selection) {
         return false;
     }
-    event.preventDefault();
     const range = container.ownerDocument.createRange();
     range.selectNodeContents(container);
     selection.removeAllRanges();
     selection.addRange(range);
+    event.preventDefault();
     return true;
 }
 
@@ -87,7 +90,7 @@ function attachKeydownHandler(
         return listenCapture<KeyboardEvent>(globalThis, "keydown", selectAllInPage);
     }
     return combineDisposers(
-        listenCapture<KeyboardEvent>(globalThis, "keydown", (event) => handleGlobalKeydown(event, editor)),
+        listenCapture<KeyboardEvent>(globalThis, "keydown", (event) => handleEditingKeydown(event, editor)),
         listen<KeyboardEvent>(globalThis, "keydown", (event) => exitOnEscape(event, exitEditing)),
     );
 }
