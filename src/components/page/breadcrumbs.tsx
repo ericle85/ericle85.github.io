@@ -1,14 +1,15 @@
 import type { MouseEvent as ReactMouseEvent, ReactElement } from "react";
-import type { ManifestEntry } from "../../lib/nav";
+import { breadcrumbs, type PageEntry } from "../../lib/nav";
 import { navigate } from "../../lib/router";
 import { pageHref } from "../../lib/store";
 
 interface BreadcrumbsProps {
-    breadcrumbs: ManifestEntry[];
+    pageList: PageEntry[];
+    pageId: string;
 }
 
 interface CrumbProps {
-    entry: ManifestEntry;
+    entry: PageEntry;
     last: boolean;
 }
 
@@ -28,9 +29,9 @@ function Crumb({ entry, last }: CrumbProps): ReactElement {
     );
 }
 
-function breadcrumbItems(breadcrumbs: ManifestEntry[]): ReactElement[] {
-    return breadcrumbs.flatMap((entry, index) => {
-        const crumb = <Crumb key={entry.slug} entry={entry} last={index === breadcrumbs.length - 1} />;
+function breadcrumbItems(entries: PageEntry[]): ReactElement[] {
+    return entries.flatMap((entry, index) => {
+        const crumb = <Crumb key={entry.slug} entry={entry} last={index === entries.length - 1} />;
         if (index === 0) {
             return [crumb];
         }
@@ -43,10 +44,10 @@ function breadcrumbItems(breadcrumbs: ManifestEntry[]): ReactElement[] {
     });
 }
 
-function Breadcrumbs({ breadcrumbs }: BreadcrumbsProps): ReactElement {
+function Breadcrumbs({ pageList, pageId }: BreadcrumbsProps): ReactElement {
     return (
         <nav className="breadcrumbs" aria-label="breadcrumbs">
-            {breadcrumbItems(breadcrumbs)}
+            {breadcrumbItems(breadcrumbs(pageList, pageId))}
         </nav>
     );
 }

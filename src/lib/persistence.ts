@@ -1,8 +1,8 @@
 import type { JSONContent } from "@tiptap/core";
-import type { ManifestEntry } from "./nav";
+import type { PageEntry } from "./nav";
 
 interface DraftMeta {
-    manifest: ManifestEntry[];
+    manifest: PageEntry[];
 }
 
 interface Backend {
@@ -110,7 +110,7 @@ function isDraftMeta(value: unknown): value is DraftMeta {
     return Array.isArray(candidate.manifest);
 }
 
-async function loadMeta(): Promise<DraftMeta | null> {
+async function loadDraftPageList(): Promise<DraftMeta | null> {
     const stored = await activeBackend()
         .get(META_KEY)
         .catch(() => null);
@@ -124,7 +124,7 @@ function isDocKey(key: string): boolean {
     return key.startsWith(DOC_PREFIX);
 }
 
-async function loadDocEntry(key: string): Promise<[string, JSONContent] | null> {
+async function loadDraftContentEntry(key: string): Promise<[string, JSONContent] | null> {
     const value = await activeBackend()
         .get(key)
         .catch(() => null);
@@ -134,29 +134,29 @@ async function loadDocEntry(key: string): Promise<[string, JSONContent] | null> 
     return [key.slice(DOC_PREFIX.length), value as JSONContent];
 }
 
-async function loadDocs(): Promise<[string, JSONContent][]> {
+async function loadDraftContents(): Promise<[string, JSONContent][]> {
     const keys = await activeBackend()
         .keys()
         .catch(() => []);
-    const entries = await Promise.all(keys.filter(isDocKey).map(loadDocEntry));
+    const entries = await Promise.all(keys.filter(isDocKey).map(loadDraftContentEntry));
     return entries.filter((entry): entry is [string, JSONContent] => entry !== null);
 }
 
-async function saveMeta(meta: DraftMeta): Promise<void> {
+async function saveDraftPageList(meta: DraftMeta): Promise<void> {
     await activeBackend()
         .set(META_KEY, meta)
         .catch(() => null);
 }
 
-async function saveDoc(slug: string, doc: JSONContent): Promise<void> {
+async function saveDraftContent(pageId: string, content: JSONContent): Promise<void> {
     await activeBackend()
-        .set(`${DOC_PREFIX}${slug}`, doc)
+        .set(`${DOC_PREFIX}${pageId}`, content)
         .catch(() => null);
 }
 
-async function deleteDoc(slug: string): Promise<void> {
+async function deleteDraftContent(pageId: string): Promise<void> {
     await activeBackend()
-        .delete(`${DOC_PREFIX}${slug}`)
+        .delete(`${DOC_PREFIX}${pageId}`)
         .catch(() => null);
 }
 
@@ -166,7 +166,7 @@ function deleteDraftKey(key: string): Promise<unknown> {
         .catch(() => null);
 }
 
-async function clearAll(): Promise<void> {
+async function clearDraftStorage(): Promise<void> {
     const keys = await activeBackend()
         .keys()
         .catch(() => []);
@@ -174,5 +174,14 @@ async function clearAll(): Promise<void> {
     await Promise.all(draftKeys.map(deleteDraftKey));
 }
 
-export { setBackend, persistenceAvailable, loadMeta, loadDocs, saveMeta, saveDoc, deleteDoc, clearAll };
+export {
+    setBackend,
+    persistenceAvailable,
+    loadDraftPageList,
+    loadDraftContents,
+    saveDraftPageList,
+    saveDraftContent,
+    deleteDraftContent,
+    clearDraftStorage,
+};
 export type { Backend, DraftMeta };

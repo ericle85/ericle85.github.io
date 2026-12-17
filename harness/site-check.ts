@@ -1,12 +1,12 @@
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Editor, JSONContent } from "@tiptap/core";
-import type { ManifestEntry } from "../src/lib/nav";
+import type { PageEntry } from "../src/lib/nav";
 import { makeEditor, validateDoc } from "./dom";
 import { ensureSandbox, err, errorMessage, out, SANDBOX_PAGES } from "./site-common";
 import { findSubpageSlugs, paragraph, readDoc, readManifest } from "./site-files";
 
-function schemaIssuesFor(entry: ManifestEntry, doc: JSONContent, editor: Editor): string[] {
+function schemaIssuesFor(entry: PageEntry, doc: JSONContent, editor: Editor): string[] {
     try {
         validateDoc(editor, doc);
     } catch (error) {
@@ -15,13 +15,13 @@ function schemaIssuesFor(entry: ManifestEntry, doc: JSONContent, editor: Editor)
     return [];
 }
 
-function linkIssuesFor(entry: ManifestEntry, doc: JSONContent, slugs: Set<string>): string[] {
+function linkIssuesFor(entry: PageEntry, doc: JSONContent, slugs: Set<string>): string[] {
     return findSubpageSlugs(doc)
         .filter((ref) => !slugs.has(ref))
         .map((ref) => `page "${entry.slug}" links to missing page "${ref}"`);
 }
 
-async function checkEntry(entry: ManifestEntry, slugs: Set<string>, editor: Editor): Promise<string[]> {
+async function checkEntry(entry: PageEntry, slugs: Set<string>, editor: Editor): Promise<string[]> {
     const doc = await readDoc(entry.slug);
     if (!doc) {
         return [`manifest entry "${entry.slug}" has no page file`];
@@ -33,7 +33,7 @@ async function checkEntry(entry: ManifestEntry, slugs: Set<string>, editor: Edit
     return linkIssuesFor(entry, doc, slugs);
 }
 
-async function checkEntries(manifest: ManifestEntry[], slugs: Set<string>): Promise<string[]> {
+async function checkEntries(manifest: PageEntry[], slugs: Set<string>): Promise<string[]> {
     const editor = await makeEditor({ type: "doc", content: [paragraph(null)] });
     try {
         const results = await Promise.all(manifest.map((entry) => checkEntry(entry, slugs, editor)));
@@ -55,7 +55,7 @@ async function checkOrphans(slugs: Set<string>): Promise<string[]> {
         .map((name) => `orphan page file "${name}" is not in the manifest`);
 }
 
-function followsToCycle(slug: string, manifest: ManifestEntry[], seen: Set<string>): boolean {
+function followsToCycle(slug: string, manifest: PageEntry[], seen: Set<string>): boolean {
     if (seen.has(slug)) {
         return true;
     }
@@ -67,7 +67,7 @@ function followsToCycle(slug: string, manifest: ManifestEntry[], seen: Set<strin
     return followsToCycle(parent, manifest, seen);
 }
 
-function parentIssues(entry: ManifestEntry, manifest: ManifestEntry[], slugs: Set<string>): string[] {
+function parentIssues(entry: PageEntry, manifest: PageEntry[], slugs: Set<string>): string[] {
     const issues: string[] = [];
     if (entry.parent !== null && !slugs.has(entry.parent)) {
         issues.push(`page "${entry.slug}" has unknown parent "${entry.parent}"`);
@@ -78,7 +78,7 @@ function parentIssues(entry: ManifestEntry, manifest: ManifestEntry[], slugs: Se
     return issues;
 }
 
-function checkParents(manifest: ManifestEntry[], slugs: Set<string>): string[] {
+function checkParents(manifest: PageEntry[], slugs: Set<string>): string[] {
     return manifest.flatMap((entry) => parentIssues(entry, manifest, slugs));
 }
 

@@ -1,17 +1,19 @@
 import type { ReactElement } from "react";
-import { useCurrentPageId } from "../lib/router";
+import { usePageId } from "../lib/router";
+import { useAllPages } from "../lib/store";
 import { Breadcrumbs } from "./page/breadcrumbs";
 import { EditButton, RestoreButton } from "./page/page-chrome";
 import { PageBody } from "./page/page-body";
 import { useEditing } from "./page/use-editing";
+import { useOpenPage } from "./page/use-open-page";
 import { usePageUrl } from "./page/use-page-url";
-import { usePageView } from "./page/use-page-view";
 import { useSubpageLinks } from "./page/use-subpage-links";
 
 export default function App(): ReactElement {
-    const currentPageId = useCurrentPageId();
-    const pageId = currentPageId || "home";
-    const { hasLocalEdits, pageState, breadcrumbs, saveEditsLocally } = usePageView(currentPageId);
+    const pageIdFromAddress = usePageId();
+    const pageId = pageIdFromAddress || "home";
+    const { pageList, hasLocalEdits } = useAllPages();
+    const { pageState, saveEditsLocally } = useOpenPage(pageIdFromAddress);
     const { isEditing, editor, toggleEditing } = useEditing();
 
     useSubpageLinks();
@@ -21,7 +23,7 @@ export default function App(): ReactElement {
         <div className="app">
             <EditButton isEditing={isEditing} onToggle={toggleEditing} />
             {isEditing && hasLocalEdits && <RestoreButton />}
-            <Breadcrumbs breadcrumbs={breadcrumbs} />
+            <Breadcrumbs pageList={pageList} pageId={pageId} />
             <PageBody
                 pageId={pageId}
                 pageState={pageState}
@@ -32,5 +34,3 @@ export default function App(): ReactElement {
         </div>
     );
 }
-
-export { handleSubpageMousedown } from "./page/use-subpage-links";

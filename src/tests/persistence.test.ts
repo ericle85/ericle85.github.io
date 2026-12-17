@@ -51,10 +51,10 @@ test("reload restores edited docs and manifest from drafts", async () => {
     const first = await freshStore();
     await first.ensureLoaded();
     const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "draft" }] }] };
-    first.setDoc("home", doc);
+    first.setContent("home", doc);
     first.setTitle("home", "Hello");
     const entry = first.addPage("home");
-    first.setDoc(entry.slug, doc);
+    first.setContent(entry.slug, doc);
     await first.flushDrafts();
     const keys = await backend.keys();
 
@@ -67,33 +67,33 @@ test("reload restores edited docs and manifest from drafts", async () => {
     const second = await freshStore();
     await second.ensureLoaded();
 
-    expect(second.getDoc("home")).toEqual(doc);
+    expect(second.getContent("home")).toEqual(doc);
     expect(second.getTitle("home")).toBe("Hello");
-    expect(second.getManifest().map((item) => item.slug)).toEqual(["home", entry.slug]);
+    expect(second.getPageList().map((item) => item.slug)).toEqual(["home", entry.slug]);
     expect(second.getTitle(entry.slug)).toBe("Renamed");
     expect(second.pageHref(entry.slug)).toBe("/renamed");
     expect(second.resolvePagePath("renamed")).toBe(entry.slug);
-    expect(second.getDoc(entry.slug)).toEqual(doc);
-    expect(second.hasChanges()).toBe(true);
+    expect(second.getContent(entry.slug)).toEqual(doc);
+    expect(second.hasLocalEdits()).toBe(true);
 });
 
-test("hasChanges turns on after an edit and off when drafts are cleared", async () => {
+test("hasLocalEdits turns on after an edit and off when drafts are cleared", async () => {
     const backend = memoryBackend();
     setBackend(backend);
     mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
     const first = await freshStore();
     await first.ensureLoaded();
 
-    expect(first.hasChanges()).toBe(false);
+    expect(first.hasLocalEdits()).toBe(false);
 
     let notifications = 0;
     first.subscribe(() => {
         notifications += 1;
     });
-    first.setDoc("home", { type: "doc", content: [] });
-    first.setDoc("home", { type: "doc", content: [{ type: "paragraph" }] });
+    first.setContent("home", { type: "doc", content: [] });
+    first.setContent("home", { type: "doc", content: [{ type: "paragraph" }] });
 
-    expect(first.hasChanges()).toBe(true);
+    expect(first.hasLocalEdits()).toBe(true);
     expect(notifications).toBe(1);
 
     await first.flushDrafts();
@@ -102,7 +102,7 @@ test("hasChanges turns on after an edit and off when drafts are cleared", async 
     const second = await freshStore();
     await second.ensureLoaded();
 
-    expect(second.hasChanges()).toBe(false);
+    expect(second.hasLocalEdits()).toBe(false);
 });
 
 test("hydrated draft docs load without a network request", async () => {
@@ -111,15 +111,15 @@ test("hydrated draft docs load without a network request", async () => {
     mockFetch({ "/pages/index.json": [{ slug: "home", title: "Home", parent: null }] });
     const first = await freshStore();
     await first.ensureLoaded();
-    first.setDoc("home", { type: "doc", content: [] });
+    first.setContent("home", { type: "doc", content: [] });
     await first.flushDrafts();
 
     mockFetch({});
     const second = await freshStore();
     await second.ensureLoaded();
 
-    expect(await second.loadDoc("home")).toEqual({ type: "doc", content: [] });
-    expect(second.getDoc("home")).toEqual({ type: "doc", content: [] });
+    expect(await second.loadContent("home")).toEqual({ type: "doc", content: [] });
+    expect(second.getContent("home")).toEqual({ type: "doc", content: [] });
 });
 
 test("clearDraft removes one doc draft or all drafts", async () => {
@@ -128,7 +128,7 @@ test("clearDraft removes one doc draft or all drafts", async () => {
     mockFetch({ "/pages/index.json": [] });
     const first = await freshStore();
     await first.ensureLoaded();
-    first.setDoc("about", { type: "doc", content: [] });
+    first.setContent("about", { type: "doc", content: [] });
     first.setTitle("about", "About");
     await first.flushDrafts();
 
@@ -137,7 +137,7 @@ test("clearDraft removes one doc draft or all drafts", async () => {
     const second = await freshStore();
     await second.ensureLoaded();
 
-    expect(second.hasDoc("about")).toBe(false);
+    expect(second.hasContent("about")).toBe(false);
     expect(second.getTitle("about")).toBe("About");
 
     await second.clearDraft();

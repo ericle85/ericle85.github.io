@@ -1,8 +1,15 @@
 import type { JSONContent } from "@tiptap/core";
-import { type DraftMeta, clearAll, deleteDoc, persistenceAvailable, saveDoc, saveMeta } from "./persistence";
+import {
+    type DraftMeta,
+    clearDraftStorage,
+    deleteDraftContent,
+    persistenceAvailable,
+    saveDraftContent,
+    saveDraftPageList,
+} from "./persistence";
 
-const pendingDocs = new Map<string, JSONContent>();
-let pendingMeta: DraftMeta | null = null;
+const pendingContents = new Map<string, JSONContent>();
+let pendingPageList: DraftMeta | null = null;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function flushDrafts(): Promise<void> {
@@ -10,14 +17,14 @@ async function flushDrafts(): Promise<void> {
         clearTimeout(flushTimer);
         flushTimer = null;
     }
-    const meta = pendingMeta;
-    const docsToSave = [...pendingDocs];
-    pendingMeta = null;
-    pendingDocs.clear();
-    if (meta !== null) {
-        await saveMeta(meta);
+    const pageListDraft = pendingPageList;
+    const contentsToSave = [...pendingContents];
+    pendingPageList = null;
+    pendingContents.clear();
+    if (pageListDraft !== null) {
+        await saveDraftPageList(pageListDraft);
     }
-    await Promise.all(docsToSave.map(([slug, doc]) => saveDoc(slug, doc)));
+    await Promise.all(contentsToSave.map(([pageId, content]) => saveDraftContent(pageId, content)));
 }
 
 function scheduleFlush(): void {
@@ -30,25 +37,25 @@ function scheduleFlush(): void {
     }, 250);
 }
 
-function scheduleDocSave(slug: string, doc: JSONContent): void {
-    pendingDocs.set(slug, doc);
+function scheduleContentSave(pageId: string, content: JSONContent): void {
+    pendingContents.set(pageId, content);
     scheduleFlush();
 }
 
-function scheduleMetaSave(meta: DraftMeta): void {
-    pendingMeta = meta;
+function schedulePageListSave(meta: DraftMeta): void {
+    pendingPageList = meta;
     scheduleFlush();
 }
 
-async function clearDraft(slug: string | null = null): Promise<void> {
-    if (slug === null) {
-        pendingDocs.clear();
-        pendingMeta = null;
-        await clearAll();
+async function clearDraft(pageId: string | null = null): Promise<void> {
+    if (pageId === null) {
+        pendingContents.clear();
+        pendingPageList = null;
+        await clearDraftStorage();
         return;
     }
-    pendingDocs.delete(slug);
-    await deleteDoc(slug);
+    pendingContents.delete(pageId);
+    await deleteDraftContent(pageId);
 }
 
-export { flushDrafts, scheduleDocSave, scheduleMetaSave, clearDraft };
+export { flushDrafts, scheduleContentSave, schedulePageListSave, clearDraft };

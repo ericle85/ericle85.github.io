@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { JSONContent } from "@tiptap/core";
-import type { ManifestEntry } from "../src/lib/nav";
+import type { PageEntry } from "../src/lib/nav";
 import * as store from "../src/lib/store";
 import { renderDoc } from "./dom";
 import { assertSlug, ensureSandbox, flag, out, pagePath, type Flags } from "./site-common";
@@ -55,7 +55,7 @@ async function cmdRm(slug: string): Promise<void> {
     out(`removed ${slug}`);
 }
 
-function renamedEntry(entry: ManifestEntry, slug: string, title: string): ManifestEntry {
+function renamedEntry(entry: PageEntry, slug: string, title: string): PageEntry {
     if (entry.slug === slug) {
         return { ...entry, title };
     }
@@ -98,9 +98,9 @@ async function renderTarget(target: string, docs: Map<string, JSONContent>, asTe
 async function cmdRender(slug: string | null, flags: Flags): Promise<void> {
     ensureSandbox();
     const { manifest, docs } = await loadSandbox();
-    store.setManifest(manifest);
+    store.setPageList(manifest);
     for (const [pageSlug, doc] of docs) {
-        store.setDoc(pageSlug, doc);
+        store.setContent(pageSlug, doc);
     }
     let targets = manifest.map((entry) => entry.slug);
     if (slug !== null) {

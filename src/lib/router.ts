@@ -1,68 +1,83 @@
 import { useEffect, useState } from "react";
-import { ensureLoaded, getManifest, pageHref, resolvePagePath } from "./store";
+import { ensureLoaded, getPageList, pageHref, resolvePagePath } from "./store";
 
 const listeners = new Set<() => void>();
 
-function slugFromPathname(pathname: string): string {
-    let trimmed = pathname;
-    while (trimmed.endsWith("/")) {
-        trimmed = trimmed.slice(0, -1);
-    }
-    if (trimmed.startsWith("/")) {
-        trimmed = trimmed.slice(1);
-    }
-    if (trimmed === "") {
+function pageIdFromPathname(pathname: string): string {
+    const parts = pathname.split("/").filter((part) => part !== "");
+    const pageId = parts.join("/");
+    if (pageId === "") {
         return "home";
     }
-    return trimmed;
+    return pageId;
 }
 
-function navigate(pageSlug: string): void {
-    globalThis.history.pushState({ pageSlug }, "", pageHref(pageSlug));
+function navigate(pageId: string): void {
+    globalThis.history.pushState({ pageId }, "", pageHref(pageId));
     for (const listener of listeners) {
         listener();
     }
 }
 
-function readPageSlug(): string {
-    const savedSlug = globalThis.history.state?.pageSlug;
-    if (typeof savedSlug === "string" && getManifest().some((entry) => entry.slug === savedSlug)) {
-        return savedSlug;
+function readPageIdFromAddress(): string {
+    const savedPageId = globalThis.history.state?.pageId;
+    const isValidPageId = typeof savedPageId === "string" && getPageList().some((page) => page.slug === savedPageId);
+
+    if (isValidPageId) {
+        return savedPageId;
     }
-    const pageSlug = resolvePagePath(slugFromPathname(globalThis.location.pathname));
-    globalThis.history.replaceState({ pageSlug }, "");
-    return pageSlug;
+
+    const pageId = resolvePagePath(pageIdFromPathname(globalThis.location.pathname));
+
+    globalThis.history.replaceState({ pageId }, "");
+    return pageId;
 }
 
-function replacePageUrl(slug: string, href: string): void {
+function replacePageUrl(pageId: string): void {
     const { history, location } = globalThis;
-    if (history.state?.pageSlug === slug && location.pathname !== href) {
-        history.replaceState(history.state, "", href + location.search + location.hash);
+    const correctPath = pageHref(pageId);
+    const addressMatchesPage = history.state?.pageId === pageId;
+    const pathIsOutdated = location.pathname !== correctPath;
+    if (!addressMatchesPage || !pathIsOutdated) {
+        return;
     }
+    history.replaceState(history.state, "", correctPath + location.search + location.hash);
 }
 
-function useCurrentPageId(): string | null {
-    const [slug, setSlug] = useState<string | null>(null);
-    useEffect(() => {
-        let active = true;
-        const update = () => setSlug(readPageSlug());
-        const start = async () => {
-            await ensureLoaded();
-            if (!active) {
-                return;
-            }
-            globalThis.addEventListener("popstate", update);
-            listeners.add(update);
-            update();
-        };
-        start();
-        return () => {
-            active = false;
-            globalThis.removeEventListener("popstate", update);
-            listeners.delete(update);
-        };
-    }, []);
-    return slug;
+function watchAddressChanges(update: () => void): () => void {
+    globalThis.addEventListener("popstate", update);
+    listeners.add(update);
+    return () => {
+        globalThis.removeEventListener("popstate", update);
+        listeners.delete(update);
+    };
 }
 
-export { slugFromPathname, navigate, replacePageUrl, useCurrentPageId };
+function trackAddress(update: () => void): () => void {
+    let isTracking = true;
+    let stopWatching: (() => void) | null = null;
+
+    const startWatching = async () => {
+        await ensureLoaded();
+        if (!isTracking) {
+            return;
+        }
+        stopWatching = watchAddressChanges(update);
+        update();
+    };
+
+    startWatching();
+
+    return () => {
+        isTracking = false;
+        stopWatching?.();
+    };
+}
+
+function usePageId(): string | null {
+    const [knownPageId, setKnownPageId] = useState<string | null>(null);
+    useEffect(() => trackAddress(() => setKnownPageId(readPageIdFromAddress())), []);
+    return knownPageId;
+}
+
+export { pageIdFromPathname, navigate, replacePageUrl, usePageId };

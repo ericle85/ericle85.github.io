@@ -1,6 +1,6 @@
-import type { ManifestEntry } from "./nav";
+import type { PageEntry } from "./nav";
 
-function slugify(title: string): string {
+function titleToPath(title: string): string {
     return title
         .trim()
         .toLowerCase()
@@ -8,11 +8,11 @@ function slugify(title: string): string {
         .replaceAll(/^-+|-+$/gu, "");
 }
 
-function retitleEntry(entry: ManifestEntry, updated: ManifestEntry): ManifestEntry {
+function replaceMatchingEntry(entry: PageEntry, updated: PageEntry): PageEntry {
     if (entry.slug !== updated.slug) {
         return entry;
     }
     return updated;
 }
 
-export { retitleEntry, slugify };
+export { replaceMatchingEntry, titleToPath };

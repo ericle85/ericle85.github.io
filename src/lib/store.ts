@@ -1,27 +1,29 @@
 import type { JSONContent } from "@tiptap/core";
 import { useSyncExternalStore } from "react";
-import type { ManifestEntry } from "./nav";
-import { loadDocs, loadMeta } from "./persistence";
-import { scheduleDocSave, scheduleMetaSave } from "./draft-cache";
-import { retitleEntry, slugify } from "./slugs";
+import type { PageEntry } from "./nav";
+import { loadDraftContents, loadDraftPageList } from "./persistence";
+import { scheduleContentSave, schedulePageListSave } from "./draft-cache";
+import { replaceMatchingEntry, titleToPath } from "./page-paths";
 
-const EMPTY_DOC: JSONContent = {
+const EMPTY_CONTENT: JSONContent = {
     type: "doc",
     content: [{ type: "paragraph" }],
 };
 
-let manifest: ManifestEntry[] = [];
+let pageList: PageEntry[] = [];
 let loadPromise: Promise<void> | null = null;
-let changed = false;
-const docs = new Map<string, JSONContent>();
+let editedLocally = false;
+const contents = new Map<string, JSONContent>();
 const listeners = new Set<() => void>();
 
-function persistMeta(): void {
-    changed = true;
-    scheduleMetaSave({ manifest });
+function notePageListEdited(): void {
+    editedLocally = true;
+    schedulePageListSave({ manifest: pageList });
 }
 
-const hasChanges = (): boolean => changed;
+function hasLocalEdits(): boolean {
+    return editedLocally;
+}
 
 function notify(): void {
     for (const listener of listeners) {
@@ -36,100 +38,104 @@ function subscribe(listener: () => void): () => void {
     };
 }
 
-function getManifest(): ManifestEntry[] {
-    return manifest;
+function getPageList(): PageEntry[] {
+    return pageList;
 }
 
-function useAllPages(): { pageList: ManifestEntry[]; hasLocalEdits: boolean } {
-    const pageList = useSyncExternalStore(subscribe, getManifest);
-    const hasLocalEdits = useSyncExternalStore(subscribe, hasChanges);
-    return { pageList, hasLocalEdits };
+function useAllPages(): { pageList: PageEntry[]; hasLocalEdits: boolean } {
+    const currentPageList = useSyncExternalStore(subscribe, getPageList);
+    const localEdits = useSyncExternalStore(subscribe, hasLocalEdits);
+    return { pageList: currentPageList, hasLocalEdits: localEdits };
 }
 
-function setManifest(entries: ManifestEntry[]): void {
-    manifest = entries;
-    persistMeta();
+function setPageList(entries: PageEntry[]): void {
+    pageList = entries;
+    notePageListEdited();
     notify();
 }
 
 function resolvePagePath(path: string): string {
-    return manifest.find((entry) => entry.path === path)?.slug ?? path;
+    return pageList.find((entry) => entry.path === path)?.slug ?? path;
 }
 
-function pageHref(slug: string): string {
-    if (slug === "home") {
+function pageHref(pageId: string): string {
+    if (pageId === "home") {
         return "/";
     }
-    const path = manifest.find((entry) => entry.slug === slug)?.path ?? slug;
+    const path = pageList.find((entry) => entry.slug === pageId)?.path ?? pageId;
     return `/${path}`;
 }
 
-function titlePathTaken(path: string, slug: string): boolean {
-    if (path === "home" || (path !== slug && docs.has(path))) {
+function titlePathTaken(path: string, pageId: string): boolean {
+    if (path === "home" || (path !== pageId && contents.has(path))) {
         return true;
     }
-    return manifest.some((entry) => entry.slug !== slug && (entry.slug === path || entry.path === path));
+    return pageList.some((entry) => entry.slug !== pageId && (entry.slug === path || entry.path === path));
 }
 
-function titlePath(title: string, slug: string, previous?: string): string | undefined {
-    const base = slugify(title);
-    if (!base || slug === "home") {
+function titlePath(title: string, pageId: string, previous?: string): string | undefined {
+    const base = titleToPath(title);
+    if (!base || pageId === "home") {
         return previous;
     }
     let path = base;
     let suffix = 1;
-    while (titlePathTaken(path, slug)) {
+    while (titlePathTaken(path, pageId)) {
         suffix += 1;
         path = `${base}-${suffix}`;
     }
     return path;
 }
 
-function getTitle(slug: string): string {
-    return manifest.find((entry) => entry.slug === slug)?.title ?? slug;
+function getTitle(pageId: string): string {
+    return pageList.find((entry) => entry.slug === pageId)?.title ?? pageId;
 }
 
-const getDoc = (slug: string): JSONContent | undefined => docs.get(slug);
+function getContent(pageId: string): JSONContent | undefined {
+    return contents.get(pageId);
+}
 
-function setDoc(slug: string, doc: JSONContent): void {
-    docs.set(slug, doc);
-    scheduleDocSave(slug, doc);
-    if (!changed) {
-        changed = true;
+function setContent(pageId: string, content: JSONContent): void {
+    contents.set(pageId, content);
+    scheduleContentSave(pageId, content);
+    if (!editedLocally) {
+        editedLocally = true;
         notify();
     }
 }
 
-const hasDoc = (slug: string): boolean => docs.has(slug);
+function hasContent(pageId: string): boolean {
+    return contents.has(pageId);
+}
 
-function setTitle(slug: string, title: string): void {
-    const entry = manifest.find((item) => item.slug === slug);
+function setTitle(pageId: string, title: string): void {
+    const entry = pageList.find((item) => item.slug === pageId);
     if (!entry) {
-        manifest = [...manifest, { slug, title, parent: null }];
-        persistMeta();
+        pageList = [...pageList, { slug: pageId, title, parent: null }];
+        notePageListEdited();
         notify();
         return;
     }
-    const updated = { ...entry, title, path: titlePath(title, slug, entry.path) };
-    manifest = manifest.map((item) => retitleEntry(item, updated));
-    persistMeta();
+    const updated = { ...entry, title, path: titlePath(title, pageId, entry.path) };
+    pageList = pageList.map((item) => replaceMatchingEntry(item, updated));
+    notePageListEdited();
     notify();
 }
 
-function addPage(parent: string | null): ManifestEntry {
+function addPage(parent: string | null): PageEntry {
     const slug = crypto.randomUUID();
     const title = "Untitled";
-    const entry: ManifestEntry = { slug, title, parent, path: titlePath(title, slug) };
-    manifest = [...manifest, entry];
-    const doc = structuredClone(EMPTY_DOC);
-    docs.set(slug, doc);
-    scheduleDocSave(slug, doc);
-    persistMeta();
+    const entry: PageEntry = { slug, title, parent, path: titlePath(title, slug) };
+    pageList = [...pageList, entry];
+    const content = structuredClone(EMPTY_CONTENT);
+    contents.set(slug, content);
+    scheduleContentSave(slug, content);
+    notePageListEdited();
     notify();
     return entry;
 }
 
-async function fetchManifest(): Promise<ManifestEntry[]> {
+async function fetchPageList(): Promise<PageEntry[]> {
     const response = await fetch("/pages/index.json").catch(() => null);
     if (response === null || !response.ok) {
         return [];
@@ -137,49 +143,53 @@ async function fetchManifest(): Promise<ManifestEntry[]> {
     return (await response.json().catch(() => null)) ?? [];
 }
 
-async function hydrate(): Promise<void> {
-    const [meta, savedDocs, serverManifest] = await Promise.all([loadMeta(), loadDocs(), fetchManifest()]);
-    for (const [slug, doc] of savedDocs) {
-        docs.set(slug, doc);
+async function loadSiteData(): Promise<void> {
+    const [savedPageList, savedContents, serverPageList] = await Promise.all([
+        loadDraftPageList(),
+        loadDraftContents(),
+        fetchPageList(),
+    ]);
+    for (const [slug, content] of savedContents) {
+        contents.set(slug, content);
     }
-    changed = meta !== null || savedDocs.length > 0;
-    manifest = meta?.manifest ?? serverManifest;
+    editedLocally = savedPageList !== null || savedContents.length > 0;
+    pageList = savedPageList?.manifest ?? serverPageList;
     notify();
 }
 
-const ensureLoaded = (): Promise<void> => (loadPromise ??= hydrate());
+const ensureLoaded = (): Promise<void> => (loadPromise ??= loadSiteData());
 
-async function fetchDoc(slug: string): Promise<JSONContent | null> {
-    const response = await fetch(`/pages/${slug}.json`).catch(() => null);
+async function fetchContent(pageId: string): Promise<JSONContent | null> {
+    const response = await fetch(`/pages/${pageId}.json`).catch(() => null);
     if (response === null || !response.ok) {
         return null;
     }
     return await response.json().catch(() => null);
 }
 
-async function loadDoc(slug: string): Promise<JSONContent | null> {
-    const doc = docs.get(slug) ?? (await fetchDoc(slug));
-    if (doc !== null) {
-        docs.set(slug, doc);
+async function loadContent(pageId: string): Promise<JSONContent | null> {
+    const content = contents.get(pageId) ?? (await fetchContent(pageId));
+    if (content !== null) {
+        contents.set(pageId, content);
     }
-    return doc;
+    return content;
 }
 
 export {
     subscribe,
-    getManifest,
-    setManifest,
+    getPageList,
+    setPageList,
     getTitle,
-    getDoc,
-    hasChanges,
-    setDoc,
+    getContent,
+    hasLocalEdits,
+    setContent,
     setTitle,
     resolvePagePath,
     pageHref,
-    hasDoc,
+    hasContent,
     addPage,
     ensureLoaded,
-    loadDoc,
+    loadContent,
     useAllPages,
 };
 export { flushDrafts, clearDraft } from "./draft-cache";

@@ -2,7 +2,7 @@ import { sleep } from "bun";
 import { expect, test } from "bun:test";
 import { TextSelection } from "@tiptap/pm/state";
 import { Block } from "../components/blocks/block";
-import { getDoc, getManifest, getTitle, setManifest } from "../lib/store";
+import { getContent, getPageList, getTitle, setPageList } from "../lib/store";
 import { insertBlockAtTop } from "../lib/editor";
 import { isSlashMenuOpen, registerSlashMenu } from "../components/slash-menu/slash-menu";
 import { slashItems } from "../components/slash-menu/slash-menu-items";
@@ -362,7 +362,7 @@ test("subpage slash action opens the page picker and choosing new page inserts a
 
     const slug = String(doc.content?.[0]?.attrs?.slug ?? "");
 
-    expect(getDoc(slug)).toBeDefined();
+    expect(getContent(slug)).toBeDefined();
     expect(getTitle(slug)).toBe("Untitled");
     expect(doc.content?.[1]).toEqual({ type: "paragraph", attrs: { indent: 0 } });
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
@@ -371,8 +371,8 @@ test("subpage slash action opens the page picker and choosing new page inserts a
 });
 
 test("page picker lists pages after /page enter, filters by title, and links an existing page", async () => {
-    const previous = getManifest();
-    setManifest([
+    const previous = getPageList();
+    setPageList([
         { slug: "about", title: "About", parent: null },
         { slug: "projects", title: "Projects", parent: null },
     ]);
@@ -412,7 +412,7 @@ test("page picker lists pages after /page enter, filters by title, and links an 
 
         editor.destroy();
     } finally {
-        setManifest(previous);
+        setPageList(previous);
     }
 });
 

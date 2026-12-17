@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { breadcrumbs } from "../lib/nav";
-import { slugFromPathname } from "../lib/router";
+import { pageIdFromPathname } from "../lib/router";
 
-test("slugFromPathname maps paths to slugs", () => {
-    expect(slugFromPathname("/")).toBe("home");
-    expect(slugFromPathname("/about")).toBe("about");
-    expect(slugFromPathname("/about/")).toBe("about");
-    expect(slugFromPathname("/projects/project-a")).toBe("projects/project-a");
+test("pageIdFromPathname maps paths to slugs", () => {
+    expect(pageIdFromPathname("/")).toBe("home");
+    expect(pageIdFromPathname("/about")).toBe("about");
+    expect(pageIdFromPathname("/about/")).toBe("about");
+    expect(pageIdFromPathname("/projects/project-a")).toBe("projects/project-a");
 });
 
 test("breadcrumbs walks parent chain", () => {

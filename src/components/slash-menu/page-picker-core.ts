@@ -1,6 +1,6 @@
 import { type EditorState, PluginKey, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { getManifest } from "../../lib/store";
+import { getPageList } from "../../lib/store";
 
 interface PickerState {
     active: boolean;
@@ -32,7 +32,7 @@ function isPagePickerOpen(): boolean {
 
 function filterPageChoices(query: string, currentSlug = ""): PageChoice[] {
     const needle = query.trim().toLowerCase();
-    const existing = getManifest()
+    const existing = getPageList()
         .filter((entry) => entry.slug !== currentSlug)
         .filter((entry) => !needle || entry.title.toLowerCase().includes(needle))
         .map((entry): PageChoice => ({ kind: "existing", title: entry.title, slug: entry.slug }));

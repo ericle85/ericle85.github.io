@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { handleSubpageMousedown } from "../components/app";
+import { handleSubpageMousedown } from "../components/page/use-subpage-links";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 
 beforeEach(() => {

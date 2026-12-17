@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { file, write } from "bun";
 import type { JSONContent } from "@tiptap/core";
-import type { ManifestEntry } from "../src/lib/nav";
+import type { PageEntry } from "../src/lib/nav";
 import { ensureSandbox, MANIFEST_PATH, pagePath, SANDBOX_PAGES } from "./site-common";
 
 function paragraph(text: string | null): JSONContent {
@@ -11,15 +11,15 @@ function paragraph(text: string | null): JSONContent {
     return { type: "paragraph", content: [{ type: "text", text }] };
 }
 
-async function readManifest(): Promise<ManifestEntry[]> {
+async function readManifest(): Promise<PageEntry[]> {
     const manifestFile = file(MANIFEST_PATH);
     if (!(await manifestFile.exists())) {
         return [];
     }
-    return (await manifestFile.json()) as ManifestEntry[];
+    return (await manifestFile.json()) as PageEntry[];
 }
 
-async function writeManifest(manifest: ManifestEntry[]): Promise<void> {
+async function writeManifest(manifest: PageEntry[]): Promise<void> {
     await write(MANIFEST_PATH, JSON.stringify(manifest, null, "\t"));
 }
 
@@ -35,7 +35,7 @@ async function writeDoc(slug: string, doc: JSONContent): Promise<void> {
     await write(pagePath(slug), JSON.stringify(doc, null, "\t"));
 }
 
-async function loadEntryDoc(entry: ManifestEntry, docs: Map<string, JSONContent>): Promise<void> {
+async function loadEntryDoc(entry: PageEntry, docs: Map<string, JSONContent>): Promise<void> {
     const doc = await readDoc(entry.slug);
     if (doc) {
         docs.set(entry.slug, doc);
@@ -43,7 +43,7 @@ async function loadEntryDoc(entry: ManifestEntry, docs: Map<string, JSONContent>
 }
 
 interface SandboxState {
-    manifest: ManifestEntry[];
+    manifest: PageEntry[];
     docs: Map<string, JSONContent>;
 }
 

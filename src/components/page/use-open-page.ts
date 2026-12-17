@@ -1,7 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { useEffect, useState } from "react";
-import { type ManifestEntry, breadcrumbs } from "../../lib/nav";
-import { flushDrafts, loadDoc, setDoc, useAllPages } from "../../lib/store";
+import { flushDrafts, loadContent, setContent } from "../../lib/store";
 
 type PageState = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; content: JSONContent };
 
@@ -10,10 +9,8 @@ interface OpenedPage {
     content: JSONContent | null;
 }
 
-interface PageView {
-    hasLocalEdits: boolean;
+interface OpenPage {
     pageState: PageState;
-    breadcrumbs: ManifestEntry[];
     saveEditsLocally: (content: JSONContent) => void;
 }
 
@@ -27,8 +24,7 @@ function toPageState(opened: OpenedPage | null, pageId: string | null): PageStat
     return { kind: "ready", content: opened.content };
 }
 
-function usePageView(pageId: string | null): PageView {
-    const { pageList, hasLocalEdits } = useAllPages();
+function useOpenPage(pageId: string | null): OpenPage {
     const [opened, setOpened] = useState<OpenedPage | null>(null);
     useEffect(() => {
         if (pageId === null) {
@@ -36,7 +32,7 @@ function usePageView(pageId: string | null): PageView {
         }
         let active = true;
         const read = async () => {
-            const content = await loadDoc(pageId);
+            const content = await loadContent(pageId);
             if (active) {
                 setOpened({ pageId, content });
             }
@@ -51,16 +47,11 @@ function usePageView(pageId: string | null): PageView {
         if (pageId === null) {
             return;
         }
-        setDoc(pageId, content);
+        setContent(pageId, content);
         setOpened({ pageId, content });
     };
-    return {
-        hasLocalEdits,
-        pageState: toPageState(opened, pageId),
-        breadcrumbs: breadcrumbs(pageList, pageId || "home"),
-        saveEditsLocally,
-    };
+    return { pageState: toPageState(opened, pageId), saveEditsLocally };
 }
 
-export { usePageView };
+export { useOpenPage };
 export type { PageState };

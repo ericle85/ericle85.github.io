@@ -4,7 +4,7 @@ import { filterPageChoices, openPagePicker } from "../components/slash-menu/page
 import { insertSubpageLink } from "../components/slash-menu/subpage-insert";
 import { keydown, para, paraText, subpage } from "./editor-test-helpers";
 import { domDocument, makeEditor } from "./editor-test-setup";
-import { getManifest, setManifest, setTitle } from "../lib/store";
+import { getPageList, setPageList, setTitle } from "../lib/store";
 
 test("filterSlashItems filters by title, case-insensitive", () => {
     const items = slashItems("home");
@@ -23,8 +23,8 @@ test("slashItems includes the core block set", () => {
 });
 
 test("filterPageChoices always puts new page first and filters existing pages by title", () => {
-    const previous = getManifest();
-    setManifest([
+    const previous = getPageList();
+    setPageList([
         { slug: "about", title: "About", parent: null },
         { slug: "projects", title: "Projects", parent: null },
     ]);
@@ -39,7 +39,7 @@ test("filterPageChoices always puts new page first and filters existing pages by
         expect(filterPageChoices("").map((choice) => choice.title)).toEqual(["New page", "Renamed", "Projects"]);
         expect(filterPageChoices("renamed")[1]?.slug).toBe("about");
     } finally {
-        setManifest(previous);
+        setPageList(previous);
     }
 });
 
@@ -57,21 +57,21 @@ test("inserting a second link to a page puts the caret after the new link", () =
 });
 
 test("Enter selects the displayed page even if the manifest changes while the picker is open", () => {
-    const previous = getManifest();
+    const previous = getPageList();
     const editor = makeEditor();
     try {
-        setManifest([{ slug: "about", title: "About", parent: null }]);
+        setPageList([{ slug: "about", title: "About", parent: null }]);
         openPagePicker(editor, "home");
         keydown(editor, "ArrowDown");
 
         expect(domDocument.querySelector(".slash-item.active")?.textContent).toBe("About");
 
-        setManifest([{ slug: "projects", title: "Projects", parent: null }]);
+        setPageList([{ slug: "projects", title: "Projects", parent: null }]);
         keydown(editor, "Enter");
 
         expect(editor.state.doc.firstChild?.attrs.slug).toBe("about");
     } finally {
         editor.destroy();
-        setManifest(previous);
+        setPageList(previous);
     }
 });

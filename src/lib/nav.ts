@@ -1,32 +1,32 @@
-interface ManifestEntry {
+interface PageEntry {
     slug: string;
     path?: string;
     title: string;
     parent: string | null;
 }
 
-function parentEntry(bySlug: Map<string, ManifestEntry>, current: ManifestEntry): ManifestEntry | null {
+function findParent(entriesById: Map<string, PageEntry>, current: PageEntry): PageEntry | null {
     if (current.parent === null) {
         return null;
     }
-    return bySlug.get(current.parent) ?? null;
+    return entriesById.get(current.parent) ?? null;
 }
 
-function breadcrumbs(manifest: ManifestEntry[], slug: string): ManifestEntry[] {
-    const bySlug = new Map(manifest.map((entry): [string, ManifestEntry] => [entry.slug, entry]));
-    const trail: ManifestEntry[] = [];
+function breadcrumbs(pageList: PageEntry[], pageId: string): PageEntry[] {
+    const entriesById = new Map(pageList.map((entry): [string, PageEntry] => [entry.slug, entry]));
+    const crumbs: PageEntry[] = [];
     const seen = new Set<string>();
-    let current: ManifestEntry | null = bySlug.get(slug) ?? null;
+    let current: PageEntry | null = entriesById.get(pageId) ?? null;
     while (current !== null && !seen.has(current.slug)) {
         seen.add(current.slug);
-        trail.unshift(current);
-        current = parentEntry(bySlug, current);
+        crumbs.unshift(current);
+        current = findParent(entriesById, current);
     }
-    if (trail.length > 0) {
-        return trail;
+    if (crumbs.length > 0) {
+        return crumbs;
     }
-    return [{ slug, title: slug, parent: null }];
+    return [{ slug: pageId, title: pageId, parent: null }];
 }
 
 export { breadcrumbs };
-export type { ManifestEntry };
+export type { PageEntry };
