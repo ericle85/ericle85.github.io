@@ -172,6 +172,36 @@ test("a malformed block clipboard payload is ignored", () => {
     editor.destroy();
 });
 
+test("right-clicking a block selection keeps focus and a DOM selection for the native menu", () => {
+    const editor = makeEditor();
+    const stop = registerBlockClipboard(editor);
+    markSelected(editor, [0]);
+    editor.view.dom.children[0]!.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }),
+    );
+
+    expect(domDocument.activeElement).toBe(editor.view.dom);
+    expect(domDocument.getSelection()?.toString()).toContain("a");
+
+    stop();
+    editor.destroy();
+});
+
+test("right-clicking plain editor text moves the caret to the click point and focuses", () => {
+    const editor = makeEditor();
+    const stop = registerBlockClipboard(editor);
+    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 1 });
+    editor.view.dom.children[0]!.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }),
+    );
+
+    expect(domDocument.activeElement).toBe(editor.view.dom);
+    expect(editor.state.selection.from).toBe(1);
+
+    stop();
+    editor.destroy();
+});
+
 test("paste elsewhere on the page is not intercepted", () => {
     const editor = makeEditor();
     const stop = registerBlockClipboard(editor);

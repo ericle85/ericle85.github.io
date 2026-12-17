@@ -294,6 +294,12 @@ a[data-subpage] {
     border-radius: 2px;
 }
 
+.ProseMirror .selected-block::selection,
+.ProseMirror .selected-block *::selection {
+    background: transparent;
+    color: inherit;
+}
+
 .ProseMirror hr.selected-block {
     background: rgba(35, 131, 226, 0.16) linear-gradient(#e3e2e0, #e3e2e0) center / 100% 1px no-repeat;
     background-origin: content-box;

@@ -1,7 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { type Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { deleteSelected, selectedIndices } from "./block-selection";
+import { blockEls, deleteSelected, selectedIndices } from "./block-selection";
 import { insertInList } from "./block-clipboard-list";
 import { selectedRows, selectionRows, wrapRows } from "./selection-rows";
 
@@ -108,14 +108,62 @@ function onPaste(editor: Editor, event: ClipboardEvent): void {
     insertPasted(editor, fragment);
 }
 
+function selectBlockDom(editor: Editor): void {
+    const els = blockEls(editor);
+    const nodes = selectedIndices(editor)
+        .map((index) => els[index])
+        .filter((el): el is HTMLElement => Boolean(el));
+    const [first] = nodes;
+    const last = nodes.at(-1);
+    if (!first || !last) {
+        return;
+    }
+    const selection = editor.view.dom.ownerDocument.getSelection();
+    if (!selection) {
+        return;
+    }
+    const range = editor.view.dom.ownerDocument.createRange();
+    range.setStartBefore(first);
+    range.setEndAfter(last);
+    selection.removeAllRanges();
+    selection.addRange(range);
+}
+
+function onContextMenu(editor: Editor, event: MouseEvent): void {
+    const target = event.target as globalThis.Node | null;
+    if (!target || !editor.view.dom.contains(target)) {
+        return;
+    }
+    if (selectedIndices(editor).length > 0) {
+        editor.view.dom.focus({ preventScroll: true });
+        selectBlockDom(editor);
+        return;
+    }
+    if (!editor.state.selection.empty) {
+        editor.view.dom.focus({ preventScroll: true });
+        return;
+    }
+    const coords = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (!coords) {
+        editor.view.dom.focus({ preventScroll: true });
+        return;
+    }
+    const selection = TextSelection.near(editor.state.doc.resolve(coords.pos));
+    editor.view.dom.focus({ preventScroll: true });
+    editor.commands.setTextSelection({ from: selection.from, to: selection.to });
+}
+
 function registerBlockClipboard(editor: Editor): () => void {
     const copy = (event: Event) => onCopy(editor, event as ClipboardEvent);
     const paste = (event: Event) => onPaste(editor, event as ClipboardEvent);
+    const contextMenu = (event: Event) => onContextMenu(editor, event as MouseEvent);
     document.addEventListener("copy", copy, true);
     document.addEventListener("paste", paste, true);
+    document.addEventListener("contextmenu", contextMenu, true);
     return () => {
         document.removeEventListener("copy", copy, true);
         document.removeEventListener("paste", paste, true);
+        document.removeEventListener("contextmenu", contextMenu, true);
     };
 }
 
