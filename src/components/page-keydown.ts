@@ -27,19 +27,19 @@ function indentOrOutdent(event: KeyboardEvent, editor: Editor) {
     indentText(editor);
 }
 
-function handleGlobalKeydown(event: KeyboardEvent, editorRef: RefObject<Editor | null>) {
+function handleGlobalKeydown(event: KeyboardEvent, editor: RefObject<Editor | null>) {
     if (event.key !== "Tab") {
         return;
     }
-    const editor = editorRef.current;
-    if (!editor) {
+    const liveEditor = editor.current;
+    if (!liveEditor) {
         return;
     }
-    if (canIndent(editor)) {
-        indentOrOutdent(event, editor);
+    if (canIndent(liveEditor)) {
+        indentOrOutdent(event, liveEditor);
         return;
     }
-    if (!editor.isActive("listItem")) {
+    if (!liveEditor.isActive("listItem")) {
         event.preventDefault();
     }
 }
@@ -68,18 +68,18 @@ function handlePageSelectAll(event: KeyboardEvent, container: HTMLElement | null
 }
 
 function attachKeydownHandler(
-    editing: boolean,
-    editorRef: RefObject<Editor | null>,
+    isEditing: boolean,
+    editor: RefObject<Editor | null>,
     exitEditing: () => void,
 ): () => void {
-    if (!editing) {
+    if (!isEditing) {
         const onSelectAll = (event: KeyboardEvent) => {
             handlePageSelectAll(event, document.querySelector<HTMLElement>(".page-content"));
         };
         globalThis.addEventListener("keydown", onSelectAll, true);
         return () => globalThis.removeEventListener("keydown", onSelectAll, true);
     }
-    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editorRef);
+    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editor);
     const onEscape = (event: KeyboardEvent) => {
         if (event.key === "Escape" && !event.defaultPrevented && !isSlashMenuOpen()) {
             exitEditing();

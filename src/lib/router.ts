@@ -41,7 +41,7 @@ function replacePageUrl(slug: string, href: string): void {
     }
 }
 
-function useSlug(): string | null {
+function useCurrentPageId(): string | null {
     const [slug, setSlug] = useState<string | null>(null);
     useEffect(() => {
         let active = true;
@@ -65,4 +65,4 @@ function useSlug(): string | null {
     return slug;
 }
 
-export { slugFromPathname, navigate, replacePageUrl, useSlug };
+export { slugFromPathname, navigate, replacePageUrl, useCurrentPageId };

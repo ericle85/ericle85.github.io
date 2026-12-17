@@ -9,11 +9,11 @@ import { registerSelectionRect } from "./selection-rect";
 import { registerSlashMenu } from "../slash-menu/slash-menu";
 
 interface PageEditorProps {
-    slug: string;
-    doc: JSONContent;
-    editable: boolean;
-    editorRef: RefObject<Editor | null>;
-    onDocChange: (doc: JSONContent) => void;
+    pageId: string;
+    content: JSONContent;
+    editable?: boolean;
+    editor?: RefObject<Editor | null>;
+    onContentChange?: (content: JSONContent) => void;
 }
 
 function extensionsFor(editable: boolean) {
@@ -37,32 +37,35 @@ function registerEditorExtras(editor: Editor | null, editable: boolean): (() => 
     };
 }
 
-function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorProps): ReactElement {
+function PageEditor({ pageId, content, editable = false, editor, onContentChange }: PageEditorProps): ReactElement {
     const options: UseEditorOptions = {
         extensions: extensionsFor(editable),
-        content: doc,
+        content,
         editable,
-        onUpdate: ({ editor: live }) => onDocChange(live.getJSON()),
+        onUpdate: ({ editor: live }) => onContentChange?.(live.getJSON()),
     };
-    const editor = useEditor(options, [editable]);
+    const pageEditor = useEditor(options, [editable]);
 
     useEffect(() => {
-        registerSlashMenu(editor, slug);
-    }, [editor, slug]);
+        registerSlashMenu(pageEditor, pageId);
+    }, [pageEditor, pageId]);
 
     useEffect(() => {
-        const stop = registerEditorExtras(editor, editable);
+        const stop = registerEditorExtras(pageEditor, editable);
         return () => stop?.();
-    }, [editor, editable]);
+    }, [pageEditor, editable]);
 
     useEffect(() => {
-        editorRef.current = editor;
+        if (!editor) {
+            return;
+        }
+        editor.current = pageEditor;
         return () => {
-            editorRef.current = null;
+            editor.current = null;
         };
-    }, [editor, editorRef]);
+    }, [pageEditor, editor]);
 
-    return <EditorContent editor={editor} />;
+    return <EditorContent editor={pageEditor} />;
 }
 
 export { PageEditor };

@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { useSyncExternalStore } from "react";
 import type { ManifestEntry } from "./nav";
 import { loadDocs, loadMeta } from "./persistence";
 import { scheduleDocSave, scheduleMetaSave } from "./draft-cache";
@@ -37,6 +38,12 @@ function subscribe(listener: () => void): () => void {
 
 function getManifest(): ManifestEntry[] {
     return manifest;
+}
+
+function useAllPages(): { pageList: ManifestEntry[]; hasLocalEdits: boolean } {
+    const pageList = useSyncExternalStore(subscribe, getManifest);
+    const hasLocalEdits = useSyncExternalStore(subscribe, hasChanges);
+    return { pageList, hasLocalEdits };
 }
 
 function setManifest(entries: ManifestEntry[]): void {
@@ -173,5 +180,6 @@ export {
     addPage,
     ensureLoaded,
     loadDoc,
+    useAllPages,
 };
 export { flushDrafts, clearDraft } from "./draft-cache";

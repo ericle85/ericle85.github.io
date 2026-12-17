@@ -1,13 +1,13 @@
 import type { Editor } from "@tiptap/core";
 import type { ChangeEvent, KeyboardEvent, ReactElement, RefObject } from "react";
-import { insertBlockAtTop } from "../lib/editor";
-import { setTitle } from "../lib/store";
+import { insertBlockAtTop } from "../../lib/editor";
+import { setTitle } from "../../lib/store";
 
 interface PageTitleProps {
     title: string;
-    slug: string;
-    editing: boolean;
-    editorRef: RefObject<Editor | null>;
+    pageId: string;
+    isEditing: boolean;
+    editor?: RefObject<Editor | null>;
 }
 
 function isCommitKey(event: KeyboardEvent<HTMLInputElement>): boolean {
@@ -21,19 +21,19 @@ function isCommitKey(event: KeyboardEvent<HTMLInputElement>): boolean {
     );
 }
 
-function commitTitle(event: KeyboardEvent<HTMLInputElement>, editorRef: RefObject<Editor | null>) {
+function commitTitle(event: KeyboardEvent<HTMLInputElement>, editor?: RefObject<Editor | null>) {
     if (!isCommitKey(event)) {
         return;
     }
     event.preventDefault();
-    const editor = editorRef.current;
-    if (editor) {
-        insertBlockAtTop(editor);
+    const liveEditor = editor?.current;
+    if (liveEditor) {
+        insertBlockAtTop(liveEditor);
     }
 }
 
-function PageTitleDisplay({ title, slug, editing, editorRef }: PageTitleProps): ReactElement {
-    if (!editing) {
+function PageTitleDisplay({ title, pageId, isEditing, editor }: PageTitleProps): ReactElement {
+    if (!isEditing) {
         return <h1 className="page-title">{title}</h1>;
     }
     return (
@@ -42,8 +42,8 @@ function PageTitleDisplay({ title, slug, editing, editorRef }: PageTitleProps): 
             value={title}
             placeholder="New page"
             aria-label="Page title"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setTitle(slug, event.target.value)}
-            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editorRef)}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => setTitle(pageId, event.target.value)}
+            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editor)}
         />
     );
 }

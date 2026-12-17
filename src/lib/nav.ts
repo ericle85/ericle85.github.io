@@ -12,7 +12,7 @@ function parentEntry(bySlug: Map<string, ManifestEntry>, current: ManifestEntry)
     return bySlug.get(current.parent) ?? null;
 }
 
-function breadcrumbTrail(manifest: ManifestEntry[], slug: string): ManifestEntry[] {
+function breadcrumbs(manifest: ManifestEntry[], slug: string): ManifestEntry[] {
     const bySlug = new Map(manifest.map((entry): [string, ManifestEntry] => [entry.slug, entry]));
     const trail: ManifestEntry[] = [];
     const seen = new Set<string>();
@@ -28,5 +28,5 @@ function breadcrumbTrail(manifest: ManifestEntry[], slug: string): ManifestEntry
     return [{ slug, title: slug, parent: null }];
 }
 
-export { breadcrumbTrail };
+export { breadcrumbs };
 export type { ManifestEntry };
