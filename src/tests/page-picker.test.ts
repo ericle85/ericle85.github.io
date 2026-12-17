@@ -1,8 +1,8 @@
 import { sleep } from "bun";
 import { expect, test } from "bun:test";
 import { getContent, getPageList, getTitle, setPageList } from "../lib/store";
-import { isSlashMenuOpen, registerSlashMenu } from "../components/slash-menu/slash-menu";
-import { slashItems } from "../components/slash-menu/slash-menu-items";
+import { isSlashMenuOpen, registerSlashMenu } from "../components/editor/slash-menu/slash-menu";
+import { slashItems } from "../components/editor/slash-menu/slash-menu-items";
 import { docJson, keydown, typeSlash, typeTextInput } from "./editor-test-helpers";
 import { domDocument, makeEditor } from "./editor-test-setup";
 

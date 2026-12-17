@@ -1,9 +1,9 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect } from "react";
-import { combineDisposers, type Disposer } from "../../lib/dom";
+import { combineDisposers, type Disposer } from "../../../lib/dom";
 import { registerDragHandle } from "../drag-handle/drag-handle";
-import { registerBlockClipboard } from "./block-clipboard";
-import { registerSelectionRect } from "./selection-rect";
+import { registerBlockClipboard } from "../clipboard/block-clipboard";
+import { registerSelectionRect } from "../selection/selection-rect";
 
 function attachEditorExtras(editor: Editor | null, editable: boolean): Disposer | undefined {
     if (!editor || !editable) {

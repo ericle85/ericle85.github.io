@@ -1,6 +1,6 @@
 import { type EditorState, PluginKey, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { getPageList } from "../../lib/store";
+import { getPageList } from "../../../lib/store";
 
 interface PickerState {
     active: boolean;

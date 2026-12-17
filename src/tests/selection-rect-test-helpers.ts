@@ -1,11 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { BlockSelection } from "../components/editor/block-selection-plugin";
-import { Text } from "../components/blocks/text";
-import { Header } from "../components/blocks/header";
-import { ListItem } from "../components/blocks/list";
-import { Divider } from "../components/blocks/divider";
-import { Subpage } from "../components/blocks/subpage";
+import { BlockSelection } from "../components/editor/selection/block-selection-plugin";
+import { Divider, Header, ListItem, Subpage, Text } from "../components/editor/blocks/defined-blocks/blocks";
 import { domDocument } from "./editor-test-setup";
 
 function paragraph(text: string) {

@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { isListType } from "../blocks/list";
+import { isListType } from "../blocks/defined-blocks/list/types";
 
 interface DraggableBlock extends BlockDescriptor {
     el: HTMLElement;

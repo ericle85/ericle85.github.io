@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { NodeSelection } from "@tiptap/pm/state";
-import { insertSubpageLink } from "../components/slash-menu/subpage-insert";
+import { insertSubpageLink } from "../components/editor/slash-menu/subpage-insert";
 import { keydown, listItem, para } from "./editor-test-helpers";
 import { makeEditor } from "./editor-test-setup";
 

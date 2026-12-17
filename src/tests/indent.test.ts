@@ -2,12 +2,8 @@ import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { indentText, outdentText } from "../components/editor/indent";
-import { Text } from "../components/blocks/text";
-import { Header } from "../components/blocks/header";
-import { ListItem } from "../components/blocks/list";
-import { Divider } from "../components/blocks/divider";
-import { Subpage } from "../components/blocks/subpage";
+import { Divider, Header, ListItem, Subpage, Text } from "../components/editor/blocks/defined-blocks/blocks";
+import { indentText, outdentText } from "../components/editor/blocks/indent";
 
 const domWindow = new Window({
     url: "http://localhost/",

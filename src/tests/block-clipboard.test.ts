@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
-import { registerBlockClipboard } from "../components/editor/block-clipboard";
-import { markSelected } from "../components/editor/block-selection";
-import { registerSelectionRect } from "../components/editor/selection-rect";
+import { registerBlockClipboard } from "../components/editor/clipboard/block-clipboard";
+import { markSelected } from "../components/editor/selection/block-selection";
+import { registerSelectionRect } from "../components/editor/selection/selection-rect";
 import { fakeRects, makeEditor, rectSelect, texts } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 

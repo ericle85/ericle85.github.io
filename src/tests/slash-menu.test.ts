@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { filterSlashItems, slashItems } from "../components/slash-menu/slash-menu";
-import { filterPageChoices, openPagePicker } from "../components/slash-menu/page-picker";
-import { insertSubpageLink } from "../components/slash-menu/subpage-insert";
+import { filterSlashItems, slashItems } from "../components/editor/slash-menu/slash-menu";
+import { filterPageChoices, openPagePicker } from "../components/editor/slash-menu/page-picker";
+import { insertSubpageLink } from "../components/editor/slash-menu/subpage-insert";
 import { keydown, para, paraText, subpage } from "./editor-test-helpers";
 import { domDocument, makeEditor } from "./editor-test-setup";
 import { getPageList, setPageList, setTitle } from "../lib/store";

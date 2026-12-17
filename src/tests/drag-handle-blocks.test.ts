@@ -9,7 +9,7 @@ import {
     para,
     paraText,
 } from "./editor-test-helpers";
-import { moveBlock, moveBlockMergingLists } from "../components/drag-handle/drag-handle-moves";
+import { moveBlock, moveBlockMergingLists } from "../components/editor/drag-handle/drag-handle-moves";
 import { docOf, itemTexts, makeDragEditor, textDoc, texts, types } from "./drag-handle-test-helpers";
 
 test("moveBlock moves a block down and up", () => {

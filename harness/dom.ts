@@ -44,7 +44,7 @@ async function makeEditor(content: JSONContent, editable = false): Promise<Edito
     installDom();
     const { Editor: TiptapEditor } = await import("@tiptap/core");
     const { baseExtensions } = await import("../src/lib/extensions");
-    const { GhostText } = await import("../src/components/blocks/ghost-text");
+    const { GhostText } = await import("../src/components/editor/blocks/ghost-text");
     const element = document.createElement("div");
     document.body.append(element);
     let extensions = baseExtensions;

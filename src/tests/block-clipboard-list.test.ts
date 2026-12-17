@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { NodeSelection } from "@tiptap/pm/state";
-import { registerBlockClipboard } from "../components/editor/block-clipboard";
-import { markSelected } from "../components/editor/block-selection";
+import { registerBlockClipboard } from "../components/editor/clipboard/block-clipboard";
+import { markSelected } from "../components/editor/selection/block-selection";
 import { keydown } from "./editor-test-helpers";
 import { makeEditor } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";

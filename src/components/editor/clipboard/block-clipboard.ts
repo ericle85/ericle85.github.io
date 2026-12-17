@@ -1,11 +1,12 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { type Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { combineDisposers, listenCapture } from "../../lib/dom";
-import { blockElements, deleteSelected, selectedIndices } from "./block-selection";
+import { combineDisposers, listenCapture } from "../../../lib/dom";
+import { deleteBlock } from "../blocks/block-operations";
+import { blockElements, selectedIndices } from "../selection/block-selection";
 import { insertInList } from "./block-clipboard-list";
-import { wrapRows } from "./selection-row-moves";
-import { selectedRows, selectionRows } from "./selection-rows";
+import { wrapRows } from "../selection/selection-row-moves";
+import { selectedRows, selectionRows } from "../selection/selection-rows";
 
 const BLOCKS_MIME = "application/x-tiptap-blocks+json";
 
@@ -84,7 +85,7 @@ function moveSelectionOffAtom(editor: Editor): void {
 
 function insertPasted(editor: Editor, fragment: Fragment): void {
     if (selectedIndices(editor).length > 0) {
-        deleteSelected(editor);
+        deleteBlock(editor);
     }
     if (insertInList(editor, fragment)) {
         moveSelectionOffAtom(editor);

@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PMNode, type ResolvedPos } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
-import { isListType } from "../blocks/list";
+import { isListType } from "../blocks/defined-blocks/list/types";
 
 interface ListContext {
     list: PMNode;

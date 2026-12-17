@@ -1,8 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import type { RefObject } from "react";
 import { combineDisposers, listen, listenCapture } from "../lib/dom";
-import { indentText, outdentText } from "./editor/indent";
-import { isSlashMenuOpen } from "./slash-menu/slash-menu";
+import { indentBlock, outdentBlock } from "./editor/blocks/block-operations";
+import { isSlashMenuOpen } from "./editor/slash-menu/slash-menu";
 
 function canIndent(editor: Editor): boolean {
     if (isSlashMenuOpen() || !editor.isFocused) {
@@ -22,10 +22,10 @@ function canIndent(editor: Editor): boolean {
 function indentOrOutdent(event: KeyboardEvent, editor: Editor): void {
     event.preventDefault();
     if (event.shiftKey) {
-        outdentText(editor);
+        outdentBlock(editor);
         return;
     }
-    indentText(editor);
+    indentBlock(editor);
 }
 
 function handleEditingKeydown(event: KeyboardEvent, editor: RefObject<Editor | null>): void {

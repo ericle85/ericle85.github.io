@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
 import { sleep } from "bun";
-import { registerDragHandle } from "../components/drag-handle/drag-handle";
-import { selectedIndices } from "../components/editor/block-selection";
-import { registerSelectionRect } from "../components/editor/selection-rect";
+import { registerDragHandle } from "../components/editor/drag-handle/drag-handle";
+import { selectedIndices } from "../components/editor/selection/block-selection";
+import { registerSelectionRect } from "../components/editor/selection/selection-rect";
 import { fakeRects, makeEditor, mouse, pressBackspace, rectSelect, texts } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 

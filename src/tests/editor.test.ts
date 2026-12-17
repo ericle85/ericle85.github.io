@@ -1,8 +1,8 @@
 import { sleep } from "bun";
 import { expect, test } from "bun:test";
 import { TextSelection } from "@tiptap/pm/state";
-import { isSlashMenuOpen, registerSlashMenu } from "../components/slash-menu/slash-menu";
-import { slashItems } from "../components/slash-menu/slash-menu-items";
+import { isSlashMenuOpen, registerSlashMenu } from "../components/editor/slash-menu/slash-menu";
+import { slashItems } from "../components/editor/slash-menu/slash-menu-items";
 import { docJson, keydown, para, paraText, subpage, typeSlash } from "./editor-test-helpers";
 import { domDocument, domWindow, makeEditor } from "./editor-test-setup";
 

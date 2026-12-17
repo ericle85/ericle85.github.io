@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useEditor, type UseEditorOptions } from "@tiptap/react";
-import { baseExtensions } from "../../lib/extensions";
+import { baseExtensions } from "../../../lib/extensions";
 import { GhostText } from "../blocks/ghost-text";
 
 interface PageEditorOptions {

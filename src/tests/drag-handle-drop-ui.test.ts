@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { bulletList, docJson, orderedItem, paraText } from "./editor-test-helpers";
-import { registerDragHandle } from "../components/drag-handle/drag-handle";
+import { registerDragHandle } from "../components/editor/drag-handle/drag-handle";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 import {
     applyRects,

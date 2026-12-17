@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
-import { GhostText } from "../components/blocks/ghost-text";
+import { GhostText } from "../components/editor/blocks/ghost-text";
 import { baseExtensions } from "../lib/extensions";
 import { listItem, para, subpage } from "./editor-test-helpers";
 import { domDocument } from "./editor-test-setup";

@@ -1,25 +1,11 @@
 import type { Editor } from "@tiptap/core";
-import type { Node as ProseMirrorNode, NodeType, ResolvedPos } from "@tiptap/pm/model";
+import type { NodeType, ResolvedPos } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
-import { isListType } from "../blocks/list";
+import { insertBlockBelow } from "../blocks/block-operations";
+import { isListType } from "../blocks/defined-blocks/list/types";
 
 function isCurrentTextblockEmpty(editor: Editor): boolean {
     return editor.state.selection.$from.parent.content.size === 0;
-}
-
-function insertBlockBelowCurrent(editor: Editor, node: ProseMirrorNode): void {
-    const { state } = editor;
-    const { $from } = state.selection;
-    const pos = $from.after($from.depth);
-    const tr = state.tr.insert(pos, node);
-    if (node.isTextblock) {
-        tr.setSelection(TextSelection.create(tr.doc, pos + 1));
-    } else {
-        const afterPos = pos + node.nodeSize;
-        tr.insert(afterPos, state.schema.nodes.paragraph!.create());
-        tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1), 1));
-    }
-    editor.view.dispatch(tr);
 }
 
 interface ListSplitContext {
@@ -78,7 +64,7 @@ function insertDividerBelow(editor: Editor, dividerType: NodeType): void {
         insertDividerSplittingList(editor, dividerType, listSplit);
         return;
     }
-    insertBlockBelowCurrent(editor, dividerType.create());
+    insertBlockBelow(editor, dividerType.create());
 }
 
 function insertListBelowCurrent(editor: Editor, listName: "bulletList" | "orderedList"): void {
@@ -86,15 +72,15 @@ function insertListBelowCurrent(editor: Editor, listName: "bulletList" | "ordere
     const list = schema.nodes[listName]!.create(null, [
         schema.nodes.listItem!.create(null, [schema.nodes.paragraph!.create()]),
     ]);
-    insertBlockBelowCurrent(editor, list);
+    insertBlockBelow(editor, list);
 }
 
 export {
     findListSplitContext,
-    insertBlockBelowCurrent,
     insertDividerBelow,
     insertDividerSplittingList,
     insertListBelowCurrent,
     isCurrentTextblockEmpty,
 };
+export { insertBlockBelow as insertBlockBelowCurrent } from "../blocks/block-operations";
 export type { ListSplitContext };

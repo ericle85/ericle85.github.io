@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { headingText, keydown, paraText } from "./editor-test-helpers";
-import { registerDragHandle } from "../components/drag-handle/drag-handle";
+import { registerDragHandle } from "../components/editor/drag-handle/drag-handle";
 import { domDocument, domWindow, installDomGlobals } from "./editor-test-setup";
 import {
     applyRects,

@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { combineDisposers, listen, listenCapture, removeElements, type Disposer } from "../../lib/dom";
+import { combineDisposers, listen, listenCapture, removeElements, type Disposer } from "../../../lib/dom";
 import {
     clearCaret,
     markSelected,
@@ -7,10 +7,10 @@ import {
     nestedDropFor,
     selectedDropIndex,
     type SelectionDrop,
-} from "../editor/block-selection";
-import { hidePointer } from "../editor/block-selection-plugin";
-import { showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
-import { ownRowRect, selectionRows } from "../editor/selection-rows";
+} from "../selection/block-selection";
+import { hidePointer } from "../selection/block-selection-plugin";
+import { showDropLine, slotForY as dropSlotAtY } from "../selection/selection-rect-geometry";
+import { ownRowRect, selectionRows } from "../selection/selection-rows";
 import { liftGhost, type MoveGhost } from "./drag-ghost";
 import { resolveDrop, topLevelBlocks, type Drop, type DraggableBlock } from "./drag-handle-drop";
 import { moveBlockMergingLists, moveListItem, moveListItemToNewList, splitListAt } from "./drag-handle-moves";

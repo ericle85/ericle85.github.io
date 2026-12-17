@@ -1,12 +1,8 @@
 import { Editor, type AnyExtension } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Window } from "happy-dom";
-import { Divider } from "../components/blocks/divider";
-import { GhostText } from "../components/blocks/ghost-text";
-import { Header } from "../components/blocks/header";
-import { ListItem } from "../components/blocks/list";
-import { Subpage } from "../components/blocks/subpage";
-import { Text } from "../components/blocks/text";
+import { Divider, Header, ListItem, Subpage, Text } from "../components/editor/blocks/defined-blocks/blocks";
+import { GhostText } from "../components/editor/blocks/ghost-text";
 import { mergeAdjacentLists } from "../lib/extensions";
 
 const domWindow = new Window({

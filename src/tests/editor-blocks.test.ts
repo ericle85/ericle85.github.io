@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { Block } from "../components/blocks/block";
+import { Block } from "../components/editor/blocks/defined-blocks/blocks";
 import { insertBlockAtTop } from "../lib/editor";
-import { registerSlashMenu } from "../components/slash-menu/slash-menu";
-import { slashItems } from "../components/slash-menu/slash-menu-items";
+import { registerSlashMenu } from "../components/editor/slash-menu/slash-menu";
+import { slashItems } from "../components/editor/slash-menu/slash-menu-items";
 import {
     bulletList,
     docJson,

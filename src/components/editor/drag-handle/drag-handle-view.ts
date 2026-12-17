@@ -1,5 +1,5 @@
-import { boundaries } from "../editor/selection-rect-geometry";
-import { ownRowRect } from "../editor/selection-rows";
+import { boundaries } from "../selection/selection-rect-geometry";
+import { ownRowRect } from "../selection/selection-rows";
 import { createDragGhost } from "./drag-ghost";
 import { createDragScroll, type DragScroll } from "./drag-scroll";
 import type { DraggableBlock } from "./drag-handle-drop";

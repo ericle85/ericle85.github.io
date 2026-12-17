@@ -1,11 +1,7 @@
 import type { Editor } from "@tiptap/core";
+import { insertBlockBelow } from "../blocks/block-operations";
 import { openPagePicker } from "./page-picker";
-import {
-    insertBlockBelowCurrent,
-    insertDividerBelow,
-    insertListBelowCurrent,
-    isCurrentTextblockEmpty,
-} from "./slash-block-insert";
+import { insertDividerBelow, insertListBelowCurrent, isCurrentTextblockEmpty } from "./slash-block-insert";
 
 interface SlashItem {
     id: string;
@@ -27,7 +23,7 @@ function insertText(editor: Editor): void {
         editor.chain().focus().setParagraph().run();
         return;
     }
-    insertBlockBelowCurrent(editor, editor.state.schema.nodes.paragraph!.create());
+    insertBlockBelow(editor, editor.state.schema.nodes.paragraph!.create());
 }
 
 function insertHeading(editor: Editor, level: 1 | 2 | 3): void {
@@ -35,7 +31,7 @@ function insertHeading(editor: Editor, level: 1 | 2 | 3): void {
         editor.chain().focus().setHeading({ level }).run();
         return;
     }
-    insertBlockBelowCurrent(editor, editor.state.schema.nodes.heading!.create({ level }));
+    insertBlockBelow(editor, editor.state.schema.nodes.heading!.create({ level }));
 }
 
 function insertBulletList(editor: Editor): void {

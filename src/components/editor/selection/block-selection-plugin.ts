@@ -1,6 +1,8 @@
 import { type Editor, Extension } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { blockPropertiesOf } from "../blocks/block-kit";
 import { selectedRows, selectionRows } from "./selection-rows";
 
 const SELECTION_KEY = new PluginKey<Set<number>>("blockSelection");
@@ -39,11 +41,14 @@ function blockPlugin(key: PluginKey<Set<number>>, className: string): Plugin<Set
     });
 }
 
-const cursorBlockNames = new Set(["subpage", "horizontalRule"]);
+function isSelectableAtomBlock(node: PMNode): boolean {
+    const properties = blockPropertiesOf(node);
+    return Boolean(properties?.atom && properties.selectable);
+}
 
 function cursorBlock(state: EditorState): DecorationSet {
     const { selection } = state;
-    if (!(selection instanceof NodeSelection) || !cursorBlockNames.has(selection.node.type.name)) {
+    if (!(selection instanceof NodeSelection) || !isSelectableAtomBlock(selection.node)) {
         return DecorationSet.empty;
     }
     return DecorationSet.create(state.doc, [
@@ -74,7 +79,7 @@ function handleCursorArrow(editor: Editor, event: KeyboardEvent): boolean {
         !event.metaKey &&
         !event.ctrlKey &&
         selection instanceof NodeSelection &&
-        cursorBlockNames.has(selection.node.type.name) &&
+        isSelectableAtomBlock(selection.node) &&
         Selection.findFrom(selection.$from, -1) === null
     );
 }

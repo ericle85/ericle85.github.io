@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { registerSelectionRect } from "../components/editor/selection-rect";
+import { registerSelectionRect } from "../components/editor/selection/selection-rect";
 import { fakeRects, makeEditor, mouse } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 

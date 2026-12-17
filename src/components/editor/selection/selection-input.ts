@@ -2,14 +2,8 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { isSlashMenuOpen } from "../slash-menu/slash-menu";
-import {
-    blockElements,
-    clearCaret,
-    clearSelection,
-    deleteSelected,
-    markSelected,
-    selectedIndices,
-} from "./block-selection";
+import { blockElements, clearCaret, clearSelection, markSelected, selectedIndices } from "./block-selection";
+import { deleteBlock } from "../blocks/block-operations";
 import { hidePointer } from "./block-selection-plugin";
 import { selectionRows } from "./selection-rows";
 
@@ -239,7 +233,7 @@ function keyDown(editor: Editor, range: RangeControls, event: KeyboardEvent): bo
     if (event.key === "Enter") {
         return openSelected(editor);
     }
-    return (event.key === "Backspace" || event.key === "Delete") && deleteSelected(editor);
+    return (event.key === "Backspace" || event.key === "Delete") && deleteBlock(editor);
 }
 
 function createSelectionInput(editor: Editor): SelectionInput {

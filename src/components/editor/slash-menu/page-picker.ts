@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { addPage } from "../../lib/store";
+import { addPage } from "../../../lib/store";
 import {
     applyPickerTransaction,
     currentBlockPos,

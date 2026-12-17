@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
-import { slashItems } from "../components/slash-menu/slash-menu-items";
+import { slashItems } from "../components/editor/slash-menu/slash-menu-items";
 import {
     blockPosition,
     bulletList,

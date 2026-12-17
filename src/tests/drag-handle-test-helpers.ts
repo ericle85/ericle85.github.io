@@ -1,13 +1,9 @@
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { Divider } from "../components/blocks/divider";
-import { Header } from "../components/blocks/header";
 import { bulletList, docJson, orderedItem, paraText } from "./editor-test-helpers";
 import { domDocument } from "./editor-test-setup";
-import { ListItem } from "../components/blocks/list";
-import { Subpage } from "../components/blocks/subpage";
-import { Text } from "../components/blocks/text";
+import { Divider, Header, ListItem, Subpage, Text } from "../components/editor/blocks/defined-blocks/blocks";
 
 type DocJson = ReturnType<typeof docJson>;
 

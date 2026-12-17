@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
-import { combineDisposers, createOverlay, listen, listenCapture, removeElements, type Disposer } from "../../lib/dom";
-import { insertParagraphAtEnd } from "../../lib/editor";
+import { combineDisposers, createOverlay, listen, listenCapture, removeElements, type Disposer } from "../../../lib/dom";
+import { insertParagraphAtEnd } from "../../../lib/editor";
 import { createDragGhost, liftGhost } from "../drag-handle/drag-ghost";
 import { topLevelBlocks } from "../drag-handle/drag-handle-drop";
 import { createDragScroll } from "../drag-handle/drag-scroll";
