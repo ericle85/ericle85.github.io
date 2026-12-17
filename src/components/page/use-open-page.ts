@@ -1,13 +1,8 @@
 import type { JSONContent } from "@tiptap/core";
-import { useEffect, useState } from "react";
-import { flushDrafts, loadContent, setContent } from "../../lib/store";
+import { setContent } from "../../lib/store";
+import { type OpenedPage, type SetOpenedPage, usePageContent } from "./use-page-content";
 
 type PageState = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; content: JSONContent };
-
-interface OpenedPage {
-    pageId: string;
-    content: JSONContent | null;
-}
 
 interface OpenPage {
     pageState: PageState;
@@ -24,34 +19,6 @@ function toPageState(opened: OpenedPage | null, pageId: string | null): PageStat
     return { kind: "ready", content: opened.content };
 }
 
-interface LoadGuard {
-    active: boolean;
-}
-
-type SetOpenedPage = (opened: OpenedPage) => void;
-
-async function readOpenedPage(pageId: string, guard: LoadGuard, setOpened: SetOpenedPage): Promise<void> {
-    const content = await loadContent(pageId);
-    if (!guard.active) {
-        return;
-    }
-    setOpened({ pageId, content });
-}
-
-function finishLoading(guard: LoadGuard): void {
-    guard.active = false;
-    flushDrafts();
-}
-
-function startLoadingPage(pageId: string | null, setOpened: SetOpenedPage): (() => void) | undefined {
-    if (pageId === null) {
-        return;
-    }
-    const guard: LoadGuard = { active: true };
-    readOpenedPage(pageId, guard, setOpened);
-    return () => finishLoading(guard);
-}
-
 function savePageEdits(pageId: string | null, content: JSONContent, setOpened: SetOpenedPage): void {
     if (pageId === null) {
         return;
@@ -61,8 +28,7 @@ function savePageEdits(pageId: string | null, content: JSONContent, setOpened: S
 }
 
 function useOpenPage(pageId: string | null): OpenPage {
-    const [opened, setOpened] = useState<OpenedPage | null>(null);
-    useEffect(() => startLoadingPage(pageId, setOpened), [pageId]);
+    const { opened, setOpened } = usePageContent(pageId);
     const saveEditsLocally = (content: JSONContent) => savePageEdits(pageId, content, setOpened);
     return { pageState: toPageState(opened, pageId), saveEditsLocally };
 }

@@ -1,10 +1,11 @@
 import type { JSONContent } from "@tiptap/core";
 import { useSyncExternalStore } from "react";
-import type { PageEntry } from "./nav";
-import { loadDraftContents, loadDraftPageList } from "./persistence";
-import { isPageContent, isPageList } from "./page-checks";
 import { scheduleContentSave, schedulePageListSave } from "./draft-cache";
-import { replaceMatchingEntry, titleToPath } from "./page-paths";
+import type { PageEntry } from "./nav";
+import { fetchPageContent, fetchPageList } from "./page-fetch";
+import { nextTitlePath, pageHref as pageHrefFor, pageTitle, resolvePagePath as resolvePagePathIn } from "./page-index";
+import { replaceMatchingEntry } from "./page-paths";
+import { loadDraftContents, loadDraftPageList, type DraftMeta } from "./persistence";
 
 const EMPTY_CONTENT: JSONContent = {
     type: "doc",
@@ -16,15 +17,6 @@ let loadPromise: Promise<void> | null = null;
 let editedLocally = false;
 const contents = new Map<string, JSONContent>();
 const listeners = new Set<() => void>();
-
-function notePageListEdited(): void {
-    editedLocally = true;
-    schedulePageListSave({ manifest: pageList });
-}
-
-function hasLocalEdits(): boolean {
-    return editedLocally;
-}
 
 function notify(): void {
     for (const listener of listeners) {
@@ -39,6 +31,10 @@ function subscribe(listener: () => void): () => void {
     };
 }
 
+function hasLocalEdits(): boolean {
+    return editedLocally;
+}
+
 function getPageList(): PageEntry[] {
     return pageList;
 }
@@ -49,47 +45,39 @@ function useAllPages(): { pageList: PageEntry[]; hasLocalEdits: boolean } {
     return { pageList: currentPageList, hasLocalEdits: localEdits };
 }
 
-function setPageList(entries: PageEntry[]): void {
+function commitPageList(entries: PageEntry[]): void {
     pageList = entries;
-    notePageListEdited();
+    editedLocally = true;
+    schedulePageListSave({ manifest: pageList });
     notify();
 }
 
+function markEdited(): void {
+    if (editedLocally) {
+        return;
+    }
+    editedLocally = true;
+    notify();
+}
+
+function setPageList(entries: PageEntry[]): void {
+    commitPageList(entries);
+}
+
 function resolvePagePath(path: string): string {
-    return pageList.find((entry) => entry.path === path)?.slug ?? path;
+    return resolvePagePathIn(pageList, path);
 }
 
 function pageHref(pageId: string): string {
-    if (pageId === "home") {
-        return "/";
-    }
-    const path = pageList.find((entry) => entry.slug === pageId)?.path ?? pageId;
-    return `/${path}`;
-}
-
-function titlePathTaken(path: string, pageId: string): boolean {
-    if (path === "home" || (path !== pageId && contents.has(path))) {
-        return true;
-    }
-    return pageList.some((entry) => entry.slug !== pageId && (entry.slug === path || entry.path === path));
+    return pageHrefFor(pageList, pageId);
 }
 
 function titlePath(title: string, pageId: string, previous?: string): string | undefined {
-    const base = titleToPath(title);
-    if (!base || pageId === "home") {
-        return previous;
-    }
-    let path = base;
-    let suffix = 1;
-    while (titlePathTaken(path, pageId)) {
-        suffix += 1;
-        path = `${base}-${suffix}`;
-    }
-    return path;
+    return nextTitlePath({ pageList, contents, title, pageId, previous });
 }
 
 function getTitle(pageId: string): string {
-    return pageList.find((entry) => entry.slug === pageId)?.title ?? pageId;
+    return pageTitle(pageList, pageId);
 }
 
 function getContent(pageId: string): JSONContent | undefined {
@@ -99,10 +87,7 @@ function getContent(pageId: string): JSONContent | undefined {
 function setContent(pageId: string, content: JSONContent): void {
     contents.set(pageId, content);
     scheduleContentSave(pageId, content);
-    if (!editedLocally) {
-        editedLocally = true;
-        notify();
-    }
+    markEdited();
 }
 
 function hasContent(pageId: string): boolean {
@@ -112,48 +97,29 @@ function hasContent(pageId: string): boolean {
 function setTitle(pageId: string, title: string): void {
     const entry = pageList.find((item) => item.slug === pageId);
     if (!entry) {
-        pageList = [...pageList, { slug: pageId, title, parent: null }];
-        notePageListEdited();
-        notify();
+        commitPageList([...pageList, { slug: pageId, title, parent: null }]);
         return;
     }
     const updated = { ...entry, title, path: titlePath(title, pageId, entry.path) };
-    pageList = pageList.map((item) => replaceMatchingEntry(item, updated));
-    notePageListEdited();
-    notify();
+    commitPageList(pageList.map((item) => replaceMatchingEntry(item, updated)));
 }
 
 function addPage(parent: string | null): PageEntry {
     const slug = crypto.randomUUID();
     const title = "Untitled";
     const entry: PageEntry = { slug, title, parent, path: titlePath(title, slug) };
-    pageList = [...pageList, entry];
     const content = structuredClone(EMPTY_CONTENT);
     contents.set(slug, content);
     scheduleContentSave(slug, content);
-    notePageListEdited();
-    notify();
+    commitPageList([...pageList, entry]);
     return entry;
 }
 
-async function fetchPageList(): Promise<PageEntry[]> {
-    const response = await fetch("/pages/index.json").catch(() => null);
-    if (response === null || !response.ok) {
-        return [];
-    }
-    const data: unknown = await response.json().catch(() => null);
-    if (!isPageList(data)) {
-        return [];
-    }
-    return data;
-}
-
-async function loadSiteData(): Promise<void> {
-    const [savedPageList, savedContents, serverPageList] = await Promise.all([
-        loadDraftPageList(),
-        loadDraftContents(),
-        fetchPageList(),
-    ]);
+function applyLoadedSite(
+    savedPageList: DraftMeta | null,
+    savedContents: [string, JSONContent][],
+    serverPageList: PageEntry[],
+): void {
     for (const [slug, content] of savedContents) {
         contents.set(slug, content);
     }
@@ -162,22 +128,19 @@ async function loadSiteData(): Promise<void> {
     notify();
 }
 
-const ensureLoaded = (): Promise<void> => (loadPromise ??= loadSiteData());
-
-async function fetchContent(pageId: string): Promise<JSONContent | null> {
-    const response = await fetch(`/pages/${pageId}.json`).catch(() => null);
-    if (response === null || !response.ok) {
-        return null;
-    }
-    const data: unknown = await response.json().catch(() => null);
-    if (!isPageContent(data)) {
-        return null;
-    }
-    return data;
+async function loadSiteData(): Promise<void> {
+    const [savedPageList, savedContents, serverPageList] = await Promise.all([
+        loadDraftPageList(),
+        loadDraftContents(),
+        fetchPageList(),
+    ]);
+    applyLoadedSite(savedPageList, savedContents, serverPageList);
 }
 
+const ensureLoaded = (): Promise<void> => (loadPromise ??= loadSiteData());
+
 async function loadContent(pageId: string): Promise<JSONContent | null> {
-    const content = contents.get(pageId) ?? (await fetchContent(pageId));
+    const content = contents.get(pageId) ?? (await fetchPageContent(pageId));
     if (content !== null) {
         contents.set(pageId, content);
     }

@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { type Backend, idbBackend } from "./draft-database";
 import type { PageEntry } from "./nav";
 import { isPageContent, isPageList } from "./page-checks";
 
@@ -6,87 +7,10 @@ interface DraftMeta {
     manifest: PageEntry[];
 }
 
-interface Backend {
-    get: (key: string) => Promise<unknown>;
-    set: (key: string, value: unknown) => Promise<void>;
-    delete: (key: string) => Promise<void>;
-    keys: () => Promise<string[]>;
-}
-
-const DB_NAME = "site-drafts";
-const STORE_NAME = "kv";
-const DB_VERSION = 1;
 const META_KEY = "v1:meta";
 const DOC_PREFIX = "v1:doc:";
 
-let databasePromise: Promise<IDBDatabase | null> | null = null;
 let customBackend: Backend | null = null;
-
-function openDatabase(): Promise<IDBDatabase | null> {
-    if (!globalThis.indexedDB) {
-        return Promise.resolve(null);
-    }
-    return new Promise((resolve) => {
-        const request = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => resolve(null);
-    });
-}
-
-function getDatabase(): Promise<IDBDatabase | null> {
-    if (databasePromise === null) {
-        databasePromise = openDatabase();
-    }
-    return databasePromise;
-}
-
-function requestResult<T>(request: IDBRequest<T>): Promise<T> {
-    return new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    });
-}
-
-async function idbGet(key: string): Promise<unknown> {
-    const db = await getDatabase();
-    if (db === null) {
-        return null;
-    }
-    return requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(key));
-}
-
-async function idbSet(key: string, value: unknown): Promise<void> {
-    const db = await getDatabase();
-    if (db === null) {
-        return;
-    }
-    await requestResult(db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(value, key));
-}
-
-async function idbDelete(key: string): Promise<void> {
-    const db = await getDatabase();
-    if (db === null) {
-        return;
-    }
-    await requestResult(db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).delete(key));
-}
-
-async function idbKeys(): Promise<string[]> {
-    const db = await getDatabase();
-    if (db === null) {
-        return [];
-    }
-    const keys = await requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAllKeys());
-    return keys.map(String);
-}
-
-const idbBackend: Backend = {
-    get: idbGet,
-    set: idbSet,
-    delete: idbDelete,
-    keys: idbKeys,
-};
 
 function activeBackend(): Backend {
     if (customBackend !== null) {
@@ -103,6 +27,30 @@ function setBackend(backend: Backend | null): void {
     customBackend = backend;
 }
 
+async function readKey(key: string): Promise<unknown> {
+    return activeBackend()
+        .get(key)
+        .catch(() => null);
+}
+
+async function writeKey(key: string, value: unknown): Promise<void> {
+    await activeBackend()
+        .set(key, value)
+        .catch(() => null);
+}
+
+async function removeKey(key: string): Promise<void> {
+    await activeBackend()
+        .delete(key)
+        .catch(() => null);
+}
+
+async function listKeys(): Promise<string[]> {
+    return activeBackend()
+        .keys()
+        .catch(() => []);
+}
+
 function isDraftMeta(value: unknown): value is DraftMeta {
     if (value === null || typeof value !== "object" || !("manifest" in value)) {
         return false;
@@ -110,24 +58,24 @@ function isDraftMeta(value: unknown): value is DraftMeta {
     return isPageList(value.manifest);
 }
 
+function isDocKey(key: string): boolean {
+    return key.startsWith(DOC_PREFIX);
+}
+
+function docKey(pageId: string): string {
+    return `${DOC_PREFIX}${pageId}`;
+}
+
 async function loadDraftPageList(): Promise<DraftMeta | null> {
-    const stored = await activeBackend()
-        .get(META_KEY)
-        .catch(() => null);
+    const stored = await readKey(META_KEY);
     if (isDraftMeta(stored)) {
         return stored;
     }
     return null;
 }
 
-function isDocKey(key: string): boolean {
-    return key.startsWith(DOC_PREFIX);
-}
-
 async function loadDraftContentEntry(key: string): Promise<[string, JSONContent] | null> {
-    const value = await activeBackend()
-        .get(key)
-        .catch(() => null);
+    const value = await readKey(key);
     if (!isPageContent(value)) {
         return null;
     }
@@ -135,43 +83,27 @@ async function loadDraftContentEntry(key: string): Promise<[string, JSONContent]
 }
 
 async function loadDraftContents(): Promise<[string, JSONContent][]> {
-    const keys = await activeBackend()
-        .keys()
-        .catch(() => []);
+    const keys = await listKeys();
     const entries = await Promise.all(keys.filter(isDocKey).map(loadDraftContentEntry));
     return entries.filter((entry): entry is [string, JSONContent] => entry !== null);
 }
 
 async function saveDraftPageList(meta: DraftMeta): Promise<void> {
-    await activeBackend()
-        .set(META_KEY, meta)
-        .catch(() => null);
+    await writeKey(META_KEY, meta);
 }
 
 async function saveDraftContent(pageId: string, content: JSONContent): Promise<void> {
-    await activeBackend()
-        .set(`${DOC_PREFIX}${pageId}`, content)
-        .catch(() => null);
+    await writeKey(docKey(pageId), content);
 }
 
 async function deleteDraftContent(pageId: string): Promise<void> {
-    await activeBackend()
-        .delete(`${DOC_PREFIX}${pageId}`)
-        .catch(() => null);
-}
-
-function deleteDraftKey(key: string): Promise<unknown> {
-    return activeBackend()
-        .delete(key)
-        .catch(() => null);
+    await removeKey(docKey(pageId));
 }
 
 async function clearDraftStorage(): Promise<void> {
-    const keys = await activeBackend()
-        .keys()
-        .catch(() => []);
+    const keys = await listKeys();
     const draftKeys = keys.filter((key) => isDocKey(key) || key === META_KEY);
-    await Promise.all(draftKeys.map(deleteDraftKey));
+    await Promise.all(draftKeys.map((key) => removeKey(key)));
 }
 
 export {
@@ -184,4 +116,5 @@ export {
     deleteDraftContent,
     clearDraftStorage,
 };
-export type { Backend, DraftMeta };
+export type { DraftMeta };
+export type { Backend } from "./draft-database";
