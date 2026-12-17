@@ -11,8 +11,7 @@
         "lint": "oxlint --config tooling/oxlint/config.json src harness vite.config.ts tooling/scripts && bun tooling/scripts/no-src-comments.ts && bun tooling/scripts/check-indentation.ts",
         "site": "bun harness/site.ts",
         "format": "oxfmt",
-        "format:check": "oxfmt --check",
-        "test:e2e": "bun harness/model/replay-main.ts"
+        "format:check": "oxfmt --check"
     },
     "dependencies": {
         "@tiptap/core": "^3.35.2",
