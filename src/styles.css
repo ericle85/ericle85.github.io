@@ -69,6 +69,13 @@ body {
     opacity: 1;
 }
 
+@media not ((hover: hover) and (pointer: fine)) {
+    .edit-btn,
+    .restore-btn {
+        display: none;
+    }
+}
+
 .restore-btn {
     position: fixed;
     top: 42px;
