@@ -1,7 +1,15 @@
 import type { Editor } from "@tiptap/core";
 import { ListItem as TiptapListItem } from "@tiptap/extension-list";
 import type { Node } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
+import {
+    NodeSelection,
+    Plugin,
+    PluginKey,
+    Selection,
+    TextSelection,
+    type Transaction,
+    type EditorState,
+} from "@tiptap/pm/state";
 
 const listGhostText = "List";
 
@@ -32,6 +40,24 @@ function emptyListPrune(state: EditorState): Transaction | null {
     return tr;
 }
 
+function selectPageBeforeParagraph(editor: Editor, pos: number): boolean {
+    const { doc, tr } = editor.state;
+    const boundary = doc.resolve(pos);
+    if (!isListType(boundary.nodeBefore?.type.name ?? "")) {
+        return false;
+    }
+    const previous = Selection.findFrom(boundary, -1);
+    if (!(previous instanceof NodeSelection) || previous.node.type.name !== "subpage") {
+        return false;
+    }
+    const end = pos + boundary.nodeAfter!.nodeSize;
+    if (end < doc.content.size) {
+        tr.delete(pos, end);
+    }
+    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, previous.from)));
+    return true;
+}
+
 function listBackspace(editor: Editor): boolean {
     const { state } = editor;
     const { $from, empty } = state.selection;
@@ -40,6 +66,9 @@ function listBackspace(editor: Editor): boolean {
     }
     if ($from.parent.type.name !== "paragraph" || $from.parent.content.size > 0) {
         return false;
+    }
+    if ($from.depth === 1) {
+        return selectPageBeforeParagraph(editor, $from.before());
     }
     const itemDepth = $from.depth - 1;
     if (itemDepth < 0 || $from.node(itemDepth).type.name !== "listItem") {
