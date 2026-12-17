@@ -4,8 +4,12 @@ import { Block } from "./block";
 
 const slugAttribute = { default: null };
 
-function subpageAttrs(element: Element): Record<string, unknown> {
-    return { slug: (element as HTMLElement).dataset.subpage };
+function subpageAttrs(element: Element): { slug: string } | false {
+    const { subpage: slug } = (element as HTMLElement).dataset;
+    if (!slug || !/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/u.test(slug)) {
+        return false;
+    }
+    return { slug };
 }
 
 function subpageHtmlAttrs(node: PMNode, HTMLAttributes: Record<string, unknown>): Record<string, unknown> {
@@ -25,7 +29,7 @@ const Subpage = Block.extend({
     },
 
     parseHTML() {
-        return [{ tag: "a[data-subpage]", getAttrs: subpageAttrs }];
+        return [{ tag: "a[data-subpage]", priority: 51, getAttrs: subpageAttrs }];
     },
 
     renderHTML({ node, HTMLAttributes }) {

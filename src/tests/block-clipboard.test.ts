@@ -50,6 +50,37 @@ test("copying selected blocks writes them to the clipboard", () => {
     editor.destroy();
 });
 
+test("pasting a copied page block as HTML preserves the block and its slug", () => {
+    const page = { type: "subpage", attrs: { slug: "projects" } };
+    const source = makeEditor({ type: "doc", content: [page] });
+    const target = makeEditor();
+
+    try {
+        source.commands.setNodeSelection(0);
+        const { dom } = source.view.serializeForClipboard(source.state.selection.content());
+        target.view.pasteHTML(dom.innerHTML);
+
+        expect(target.getJSON().content?.[0]).toEqual(page);
+    } finally {
+        source.destroy();
+        target.destroy();
+    }
+});
+
+test.each(["", ' data-subpage="/evil.example"'])("HTML paste keeps ordinary links inline (%s)", (attributes) => {
+    const editor = makeEditor({ type: "doc", content: [{ type: "paragraph" }] });
+    try {
+        editor.view.pasteHTML(`<a href="/projects"${attributes}>Projects</a>`);
+
+        expect(editor.getJSON().content?.[0]).toMatchObject({
+            type: "paragraph",
+            content: [{ type: "text", marks: [{ type: "link", attrs: { href: "/projects" } }] }],
+        });
+    } finally {
+        editor.destroy();
+    }
+});
+
 test("pasting blocks splits the paragraph at the cursor", () => {
     const source = makeEditor();
     fakeRects(source);
@@ -60,7 +91,10 @@ test("pasting blocks splits the paragraph at the cursor", () => {
     const data = clipboard();
     dispatchClipboard(domDocument.body, "copy", data);
 
-    const target = makeEditor({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] });
+    const target = makeEditor({
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }],
+    });
     const stopTargetClipboard = registerBlockClipboard(target);
 
     target.commands.setTextSelection(3);

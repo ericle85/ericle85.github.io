@@ -27,6 +27,7 @@ const domGlobals: Record<string, unknown> = {
     DOMRect: domWindow.DOMRect,
     Node: domWindow.Node,
     Event: domWindow.Event,
+    ClipboardEvent: domWindow.ClipboardEvent,
     KeyboardEvent: domWindow.KeyboardEvent,
     MouseEvent: domWindow.MouseEvent,
     getComputedStyle: domWindow.getComputedStyle.bind(domWindow),
