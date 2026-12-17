@@ -3,9 +3,6 @@ import type { ManifestEntry } from "./nav";
 
 interface DraftMeta {
     manifest: ManifestEntry[];
-    autoSlugs: string[];
-    slugAliases: [string, string][];
-    untitledCount: number;
 }
 
 interface Backend {
@@ -110,12 +107,7 @@ function isDraftMeta(value: unknown): value is DraftMeta {
         return false;
     }
     const candidate = value as Partial<DraftMeta>;
-    return (
-        Array.isArray(candidate.manifest) &&
-        Array.isArray(candidate.autoSlugs) &&
-        Array.isArray(candidate.slugAliases) &&
-        typeof candidate.untitledCount === "number"
-    );
+    return Array.isArray(candidate.manifest);
 }
 
 async function loadMeta(): Promise<DraftMeta | null> {

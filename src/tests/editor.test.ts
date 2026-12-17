@@ -351,7 +351,7 @@ test("subpage slash action opens the page picker and choosing new page inserts a
 
     expect(popup).not.toBeNull();
     expect(popup?.querySelector(".slash-item-title")?.textContent).toBe("New page");
-    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("page");
+    expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Page");
 
     keydown(editor, "Enter");
 
@@ -390,7 +390,7 @@ test("page picker lists pages after /page enter, filters by title, and links an 
         const titles = Array.from(popup?.querySelectorAll(".slash-item-title") ?? [], (node) => node.textContent);
 
         expect(titles).toEqual(["New page", "About", "Projects"]);
-        expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("page");
+        expect(editor.view.dom.querySelector<HTMLElement>("p")?.dataset.ghost).toBe("Page");
 
         typeTextInput(editor, "pro");
         const filteredTitles = Array.from(

@@ -10,7 +10,7 @@ const editor = ".tiptap";
 const top = `${editor} > :first-child`;
 const edit = ".edit-btn";
 const title = ".page-title";
-const anchor = '[data-subpage="untitled-1"]';
+const anchor = "[data-subpage]";
 const list = `${editor} > ul:nth-last-child(2)`;
 const secondItem = `${list} > li:nth-child(2)`;
 const pair = `${editor} > p:nth-last-child(6)`;

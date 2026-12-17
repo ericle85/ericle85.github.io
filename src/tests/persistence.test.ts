@@ -54,7 +54,14 @@ test("reload restores edited docs and manifest from drafts", async () => {
     first.setDoc("home", doc);
     first.setTitle("home", "Hello");
     const entry = first.addPage("home");
+    first.setDoc(entry.slug, doc);
     await first.flushDrafts();
+    const keys = await backend.keys();
+
+    first.setTitle(entry.slug, "Renamed");
+    await first.flushDrafts();
+
+    expect(await backend.keys()).toEqual(keys);
 
     mockFetch({ "/pages/index.json": [] });
     const second = await freshStore();
@@ -63,7 +70,10 @@ test("reload restores edited docs and manifest from drafts", async () => {
     expect(second.getDoc("home")).toEqual(doc);
     expect(second.getTitle("home")).toBe("Hello");
     expect(second.getManifest().map((item) => item.slug)).toEqual(["home", entry.slug]);
-    expect(second.getDoc(entry.slug)).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(second.getTitle(entry.slug)).toBe("Renamed");
+    expect(second.pageHref(entry.slug)).toBe("/renamed");
+    expect(second.resolvePagePath("renamed")).toBe(entry.slug);
+    expect(second.getDoc(entry.slug)).toEqual(doc);
     expect(second.hasChanges()).toBe(true);
 });
 

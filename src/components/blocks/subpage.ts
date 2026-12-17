@@ -1,5 +1,5 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { getTitle } from "../../lib/store";
+import { getTitle, pageHref } from "../../lib/store";
 import { Block } from "./block";
 
 const slugAttribute = { default: null };
@@ -15,7 +15,7 @@ function subpageAttrs(element: Element): { slug: string } | false {
 function subpageHtmlAttrs(node: PMNode, HTMLAttributes: Record<string, unknown>): Record<string, unknown> {
     return {
         ...HTMLAttributes,
-        href: `/${node.attrs.slug}`,
+        href: pageHref(node.attrs.slug),
         "data-subpage": node.attrs.slug,
     };
 }

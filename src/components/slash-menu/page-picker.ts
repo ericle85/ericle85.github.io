@@ -13,7 +13,7 @@ import {
     type PickerState,
 } from "./page-picker-core";
 import { createPickerPopup, type PickerPopup } from "./page-picker-popup";
-import { addPage, flushAutoSlug, resolveSlug } from "../../lib/store";
+import { addPage } from "../../lib/store";
 import { insertSubpageLink } from "./subpage-insert";
 
 interface Controller {
@@ -45,8 +45,7 @@ function choosePage(options: ChooseOptions): void {
         insertSubpageLink(editor, choice.slug);
         return;
     }
-    const parent = flushAutoSlug(resolveSlug(currentSlug));
-    const entry = addPage(parent);
+    const entry = addPage(currentSlug);
     insertSubpageLink(editor, entry.slug);
 }
 

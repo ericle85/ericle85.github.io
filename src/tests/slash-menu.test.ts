@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { filterSlashItems, slashItems } from "../components/slash-menu/slash-menu";
 import { filterPageChoices } from "../components/slash-menu/page-picker";
-import { getManifest, setManifest } from "../lib/store";
+import { getManifest, setManifest, setTitle } from "../lib/store";
 
 test("filterSlashItems filters by title, case-insensitive", () => {
     const items = slashItems("home");
@@ -30,6 +30,11 @@ test("filterPageChoices always puts new page first and filters existing pages by
         expect(filterPageChoices("", "about").map((choice) => choice.title)).toEqual(["New page", "Projects"]);
         expect(filterPageChoices("pro").map((choice) => choice.title)).toEqual(["New page", "Projects"]);
         expect(filterPageChoices("zzz").map((choice) => choice.title)).toEqual(["New page"]);
+
+        setTitle("about", "Renamed");
+
+        expect(filterPageChoices("").map((choice) => choice.title)).toEqual(["New page", "Renamed", "Projects"]);
+        expect(filterPageChoices("renamed")[1]?.slug).toBe("about");
     } finally {
         setManifest(previous);
     }

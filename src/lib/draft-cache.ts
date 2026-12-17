@@ -40,10 +40,6 @@ function scheduleMetaSave(meta: DraftMeta): void {
     scheduleFlush();
 }
 
-function forgetPendingDoc(slug: string): void {
-    pendingDocs.delete(slug);
-}
-
 async function clearDraft(slug: string | null = null): Promise<void> {
     if (slug === null) {
         pendingDocs.clear();
@@ -55,4 +51,4 @@ async function clearDraft(slug: string | null = null): Promise<void> {
     await deleteDoc(slug);
 }
 
-export { flushDrafts, scheduleDocSave, scheduleMetaSave, forgetPendingDoc, clearDraft };
+export { flushDrafts, scheduleDocSave, scheduleMetaSave, clearDraft };

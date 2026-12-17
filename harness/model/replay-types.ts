@@ -39,6 +39,7 @@ interface ReplayRun {
     url: string;
     path: string;
     states: State[];
+    childSlug: string;
     pauseMs: number;
 }
 

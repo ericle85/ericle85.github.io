@@ -1,5 +1,6 @@
 interface ManifestEntry {
     slug: string;
+    path?: string;
     title: string;
     parent: string | null;
 }

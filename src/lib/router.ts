@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ensureLoaded, getManifest, pageHref, resolvePagePath } from "./store";
 
 const listeners = new Set<() => void>();
 
@@ -16,42 +17,52 @@ function slugFromPathname(pathname: string): string {
     return trimmed;
 }
 
-function navigate(slug: string): void {
-    let path = `/${slug}`;
-    if (slug === "home") {
-        path = "/";
-    }
-    globalThis.history.pushState(null, "", path);
+function navigate(pageSlug: string): void {
+    globalThis.history.pushState({ pageSlug }, "", pageHref(pageSlug));
     for (const listener of listeners) {
         listener();
     }
 }
 
-function replaceUrl(slug: string): void {
-    let path = `/${slug}`;
-    if (slug === "home") {
-        path = "/";
+function readPageSlug(): string {
+    const savedSlug = globalThis.history.state?.pageSlug;
+    if (typeof savedSlug === "string" && getManifest().some((entry) => entry.slug === savedSlug)) {
+        return savedSlug;
     }
-    if (globalThis.location.pathname === path) {
-        return;
-    }
-    globalThis.history.replaceState(null, "", path);
+    const pageSlug = resolvePagePath(slugFromPathname(globalThis.location.pathname));
+    globalThis.history.replaceState({ pageSlug }, "");
+    return pageSlug;
 }
 
-function unsubscribe(update: () => void): void {
-    globalThis.removeEventListener("popstate", update);
-    listeners.delete(update);
+function replacePageUrl(slug: string, href: string): void {
+    const { history, location } = globalThis;
+    if (history.state?.pageSlug === slug && location.pathname !== href) {
+        history.replaceState(history.state, "", href + location.search + location.hash);
+    }
 }
 
-function useSlug(): string {
-    const [slug, setSlug] = useState(() => slugFromPathname(globalThis.location.pathname));
+function useSlug(): string | null {
+    const [slug, setSlug] = useState<string | null>(null);
     useEffect(() => {
-        const update = () => setSlug(slugFromPathname(globalThis.location.pathname));
-        globalThis.addEventListener("popstate", update);
-        listeners.add(update);
-        return () => unsubscribe(update);
+        let active = true;
+        const update = () => setSlug(readPageSlug());
+        const start = async () => {
+            await ensureLoaded();
+            if (!active) {
+                return;
+            }
+            globalThis.addEventListener("popstate", update);
+            listeners.add(update);
+            update();
+        };
+        start();
+        return () => {
+            active = false;
+            globalThis.removeEventListener("popstate", update);
+            listeners.delete(update);
+        };
     }, []);
     return slug;
 }
 
-export { slugFromPathname, navigate, replaceUrl, useSlug };
+export { slugFromPathname, navigate, replacePageUrl, useSlug };

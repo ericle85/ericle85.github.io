@@ -1,6 +1,7 @@
 import type { MouseEvent as ReactMouseEvent, ReactElement } from "react";
 import type { ManifestEntry } from "../lib/nav";
 import { navigate } from "../lib/router";
+import { pageHref } from "../lib/store";
 
 interface BreadcrumbsProps {
     trail: ManifestEntry[];
@@ -21,7 +22,7 @@ function Crumb({ entry, last }: CrumbProps): ReactElement {
         return <span aria-current="page">{entry.title}</span>;
     }
     return (
-        <a href={`/${entry.slug}`} onClick={(event) => crumbNavigate(event, entry.slug)}>
+        <a href={pageHref(entry.slug)} onClick={(event) => crumbNavigate(event, entry.slug)}>
             {entry.title}
         </a>
     );

@@ -9,21 +9,17 @@ import {
     useSyncExternalStore,
 } from "react";
 import { breadcrumbTrail } from "../lib/nav";
-import { navigate, replaceUrl, useSlug } from "../lib/router";
+import { navigate, replacePageUrl, useSlug } from "../lib/router";
 import {
     clearDraft,
-    ensureLoaded,
-    flushAutoSlug,
     flushDrafts,
     getDoc,
     getManifest,
     hasChanges,
     loadDoc,
-    previewSlug,
-    resolveSlug,
+    pageHref,
     setDoc,
     subscribe,
-    wasRenamed,
 } from "../lib/store";
 import { Breadcrumbs } from "./breadcrumbs";
 import { PageEditor } from "./editor/page-editor";
@@ -56,7 +52,6 @@ interface BodyOptions {
 }
 
 async function fetchPage(slug: string): Promise<PageState | null> {
-    await ensureLoaded();
     const doc = getDoc(slug);
     if (doc) {
         return { slug, doc };
@@ -185,32 +180,26 @@ function bodyItems(options: BodyOptions): ReactElement[] {
 
 export default function App(): ReactElement {
     const routeSlug = useSlug();
-    const slug = resolveSlug(routeSlug);
+    const slug = routeSlug ?? "home";
     const manifest = useSyncExternalStore(subscribe, getManifest);
     const changed = useSyncExternalStore(subscribe, hasChanges);
     const [page, setPage] = useState<PageState | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [editing, setEditing] = useState(false);
     const editorRef = useRef<Editor | null>(null);
-    const previousSlug = useRef(slug);
 
     useEffect(() => {
-        previousSlug.current = slug;
+        if (routeSlug === null) {
+            return;
+        }
         setNotFound(false);
         const state: LoadState = { cancelled: false };
-        loadAndApply(slug, state, { setPage, setNotFound });
+        loadAndApply(routeSlug, state, { setPage, setNotFound });
         return () => {
             state.cancelled = true;
-            flushAutoSlug(slug);
             flushDrafts();
         };
-    }, [slug]);
-
-    const displaySlug = previewSlug(slug);
-
-    useEffect(() => {
-        replaceUrl(displaySlug);
-    }, [displaySlug]);
+    }, [routeSlug]);
 
     useEffect(() => {
         document.addEventListener("click", handleSubpageClick);
@@ -224,12 +213,18 @@ export default function App(): ReactElement {
     useEffect(() => attachKeydownHandler(editing, editorRef, () => setEditing(false)), [editing]);
 
     const handleDocChange = (doc: JSONContent) => {
-        const target = resolveSlug(slug);
-        setDoc(target, doc);
-        setPage({ slug: target, doc });
+        setDoc(slug, doc);
+        setPage({ slug, doc });
     };
 
-    const ready = page?.slug === slug || wasRenamed(page?.slug ?? "", slug);
+    const ready = page?.slug === slug;
+    const href = pageHref(slug);
+    useEffect(() => {
+        if (ready) {
+            replacePageUrl(slug, href);
+        }
+    }, [ready, slug, href]);
+
     const trail = breadcrumbTrail(manifest, slug);
     const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
     const body = bodyItems({ notFound, ready, page, slug, title, editing, editorRef, onDocChange: handleDocChange });

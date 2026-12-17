@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { file, sleep } from "bun";
 import type { Browser } from "../browser";
 import { perform } from "./replay-actions";
+import { anchor, editor } from "./replay-fixtures";
 import type { Page, ReplayRun, ReplaySession, State, Trace } from "./replay-types";
 
 const observe = `(() => {
@@ -12,7 +13,7 @@ const observe = `(() => {
         if (isList) return node.tagName + "[" + Array.from(node.children, print).join(",") + "]";
         return node.tagName + ":" + (node.dataset.subpage ?? node.textContent);
     };
-    const slug = location.pathname.replace(/^\\/|\\/+$/g, "") || "home";
+    const slug = history.state?.pageSlug ?? (location.pathname.replace(/^\\/|\\/+$/g, "") || "home");
     return {
         slug,
         notFound: Boolean(document.querySelector(".app > p > a")),
@@ -73,15 +74,15 @@ function activeIndex(state: State): number {
     return Number(state.active["#bigint"]);
 }
 
-function buildExpected(state: State): Record<string, unknown> {
+function buildExpected(state: State, childSlug: string): Record<string, unknown> {
     const page = expectedPage(state);
     const expected: Record<string, unknown> = {
-        slug: state.route,
+        slug: state.route.replace(/^untitled-1$/u, childSlug),
         notFound: !page,
         editing: state.editing,
         editable: editableFor(page, state.editing),
         title: page?.title ?? null,
-        blocks: page?.blocks ?? null,
+        blocks: page?.blocks.map((block) => block.replace(/^A:untitled-1$/u, `A:${childSlug}`)) ?? null,
         crumbs: expectedCrumbs(state, page),
         menu: state.menu,
         menuOpen: Number(state.active["#bigint"]) >= 0,
@@ -118,9 +119,13 @@ async function checkSnapshot(browser: Browser, expected: Record<string, unknown>
     await checkSnapshot(browser, expected, deadline);
 }
 
-async function check(browser: Browser, state: State): Promise<void> {
-    const expected = buildExpected(state);
-    await checkSnapshot(browser, expected, Date.now() + 2000);
+async function readChildSlug(browser: Browser): Promise<string> {
+    const selector = `${editor} ${anchor}`;
+    await browser.waitFor(selector);
+    const slug = await browser.eval(`document.querySelector(${JSON.stringify(selector)}).dataset.subpage`);
+    assert.equal(typeof slug, "string");
+    assert.match(String(slug), /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u);
+    return String(slug);
 }
 
 async function pauseIfNeeded(pauseMs: number): Promise<void> {
@@ -129,11 +134,18 @@ async function pauseIfNeeded(pauseMs: number): Promise<void> {
     }
 }
 
+async function observePageCreation(run: ReplayRun, state: State): Promise<void> {
+    if (state.arg === "Page" && (state.op === "chooseEnter" || state.op === "chooseClick")) {
+        run.childSlug = await readChildSlug(run.browser);
+    }
+}
+
 async function replayOne(run: ReplayRun, state: State, index: number): Promise<void> {
     try {
         await perform({ browser: run.browser, url: run.url, state, before: run.states[index - 1] ?? null });
         await pauseIfNeeded(run.pauseMs);
-        await check(run.browser, state);
+        await observePageCreation(run, state);
+        await checkSnapshot(run.browser, buildExpected(state, run.childSlug), Date.now() + 2000);
     } catch (error) {
         throw new Error(`${run.path}, step ${index}: ${state.op} ${state.arg}\n${String(error)}`, { cause: error });
     }
@@ -158,6 +170,7 @@ async function replayTrace(session: ReplaySession, path: string): Promise<void> 
         path,
         states: states.map((entry) => entry.s),
         pauseMs: session.pauseMs,
+        childSlug: "",
     };
     await replayFrom(run, 0);
 }
