@@ -113,7 +113,7 @@ async function validateBlock(next: JSONContent): Promise<void> {
     }
 }
 
-async function cmdBlockAdd(options: BlockAddOptions): Promise<void> {
+async function blockAddCommand(options: BlockAddOptions): Promise<void> {
     assertSlug(options.slug);
     ensureSandbox();
     const doc = await readDoc(options.slug);
@@ -132,7 +132,7 @@ export {
     assertSubpageTarget,
     blockFromArgs,
     buildBlock,
-    cmdBlockAdd,
+    blockAddCommand,
     insertBlock,
     validateBlock,
     type BlockAddOptions,

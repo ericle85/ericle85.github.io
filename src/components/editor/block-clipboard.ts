@@ -1,9 +1,11 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { type Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { blockEls, deleteSelected, selectedIndices } from "./block-selection";
+import { combineDisposers, listenCapture } from "../../lib/dom";
+import { blockElements, deleteSelected, selectedIndices } from "./block-selection";
 import { insertInList } from "./block-clipboard-list";
-import { selectedRows, selectionRows, wrapRows } from "./selection-rows";
+import { wrapRows } from "./selection-row-moves";
+import { selectedRows, selectionRows } from "./selection-rows";
 
 const BLOCKS_MIME = "application/x-tiptap-blocks+json";
 
@@ -109,7 +111,7 @@ function onPaste(editor: Editor, event: ClipboardEvent): void {
 }
 
 function selectBlockDom(editor: Editor): void {
-    const els = blockEls(editor);
+    const els = blockElements(editor);
     const nodes = selectedIndices(editor)
         .map((index) => els[index])
         .filter((el): el is HTMLElement => Boolean(el));
@@ -154,17 +156,11 @@ function onContextMenu(editor: Editor, event: MouseEvent): void {
 }
 
 function registerBlockClipboard(editor: Editor): () => void {
-    const copy = (event: Event) => onCopy(editor, event as ClipboardEvent);
-    const paste = (event: Event) => onPaste(editor, event as ClipboardEvent);
-    const contextMenu = (event: Event) => onContextMenu(editor, event as MouseEvent);
-    document.addEventListener("copy", copy, true);
-    document.addEventListener("paste", paste, true);
-    document.addEventListener("contextmenu", contextMenu, true);
-    return () => {
-        document.removeEventListener("copy", copy, true);
-        document.removeEventListener("paste", paste, true);
-        document.removeEventListener("contextmenu", contextMenu, true);
-    };
+    return combineDisposers(
+        listenCapture<ClipboardEvent>(document, "copy", (event) => onCopy(editor, event)),
+        listenCapture<ClipboardEvent>(document, "paste", (event) => onPaste(editor, event)),
+        listenCapture<MouseEvent>(document, "contextmenu", (event) => onContextMenu(editor, event)),
+    );
 }
 
 export { BLOCKS_MIME, registerBlockClipboard };

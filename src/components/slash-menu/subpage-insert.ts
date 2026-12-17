@@ -3,19 +3,27 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceAroundStep, ReplaceStep } from "@tiptap/pm/transform";
 
+interface PositionSearch {
+    node: PMNode;
+    position: number;
+}
+
+function noteInsertedPosition(search: PositionSearch, child: PMNode, pos: number): boolean {
+    if (child === search.node) {
+        search.position = pos;
+    }
+    return search.position === -1;
+}
+
 function insertedPosition(tr: Transaction, node: PMNode): number {
     const step = tr.steps.at(-1);
     if (!(step instanceof ReplaceStep || step instanceof ReplaceAroundStep)) {
         return -1;
     }
-    let position = -1;
-    tr.doc.nodesBetween(step.from, step.getMap().map(step.to), (child, pos) => {
-        if (child === node) {
-            position = pos;
-        }
-        return position === -1;
-    });
-    return position;
+    const search: PositionSearch = { node, position: -1 };
+    const end = step.getMap().map(step.to);
+    tr.doc.nodesBetween(step.from, end, (child, pos) => noteInsertedPosition(search, child, pos));
+    return search.position;
 }
 
 function placeCaret(tr: Transaction, after: number, paragraph: PMNode): void {
@@ -35,19 +43,21 @@ function placeCaret(tr: Transaction, after: number, paragraph: PMNode): void {
     tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
 }
 
+function placeInsertedPage(tr: Transaction, node: PMNode, editor: Editor): boolean {
+    const pos = insertedPosition(tr, node);
+    if (pos !== -1) {
+        placeCaret(tr, pos + node.nodeSize, editor.schema.nodes.paragraph!.create());
+    }
+    return true;
+}
+
 function insertSubpageLink(editor: Editor, slug: string): void {
     const node = editor.schema.nodes.subpage!.create({ slug });
     editor
         .chain()
         .focus()
         .insertContent(node)
-        .command(({ tr }) => {
-            const pos = insertedPosition(tr, node);
-            if (pos !== -1) {
-                placeCaret(tr, pos + node.nodeSize, editor.schema.nodes.paragraph!.create());
-            }
-            return true;
-        })
+        .command(({ tr }) => placeInsertedPage(tr, node, editor))
         .run();
 }
 

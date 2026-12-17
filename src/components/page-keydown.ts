@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { RefObject } from "react";
+import { combineDisposers, listen, listenCapture } from "../lib/dom";
 import { indentText, outdentText } from "./editor/indent";
 import { isSlashMenuOpen } from "./slash-menu/slash-menu";
 
@@ -67,30 +68,28 @@ function handlePageSelectAll(event: KeyboardEvent, container: HTMLElement | null
     return true;
 }
 
+function selectAllInPage(event: KeyboardEvent): void {
+    handlePageSelectAll(event, document.querySelector<HTMLElement>(".page-content"));
+}
+
+function exitOnEscape(event: KeyboardEvent, exitEditing: () => void): void {
+    if (event.key === "Escape" && !event.defaultPrevented && !isSlashMenuOpen()) {
+        exitEditing();
+    }
+}
+
 function attachKeydownHandler(
     isEditing: boolean,
     editor: RefObject<Editor | null>,
     exitEditing: () => void,
 ): () => void {
     if (!isEditing) {
-        const onSelectAll = (event: KeyboardEvent) => {
-            handlePageSelectAll(event, document.querySelector<HTMLElement>(".page-content"));
-        };
-        globalThis.addEventListener("keydown", onSelectAll, true);
-        return () => globalThis.removeEventListener("keydown", onSelectAll, true);
+        return listenCapture<KeyboardEvent>(globalThis, "keydown", selectAllInPage);
     }
-    const onKeyDown = (event: KeyboardEvent) => handleGlobalKeydown(event, editor);
-    const onEscape = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !isSlashMenuOpen()) {
-            exitEditing();
-        }
-    };
-    globalThis.addEventListener("keydown", onKeyDown, true);
-    globalThis.addEventListener("keydown", onEscape);
-    return () => {
-        globalThis.removeEventListener("keydown", onKeyDown, true);
-        globalThis.removeEventListener("keydown", onEscape);
-    };
+    return combineDisposers(
+        listenCapture<KeyboardEvent>(globalThis, "keydown", (event) => handleGlobalKeydown(event, editor)),
+        listen<KeyboardEvent>(globalThis, "keydown", (event) => exitOnEscape(event, exitEditing)),
+    );
 }
 
 export { attachKeydownHandler, handlePageSelectAll };

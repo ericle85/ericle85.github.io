@@ -7,7 +7,7 @@ import {
     mouseCommand,
     request,
     sendCommand,
-    type CdpCtx,
+    type CdpContext,
     type FrameHandler,
 } from "./browser-cdp";
 
@@ -61,26 +61,26 @@ interface ClickTarget {
     fy: number;
 }
 
-async function pollReadyState(ctx: CdpCtx, url: string, deadline: number): Promise<void> {
+async function pollReadyState(context: CdpContext, url: string, deadline: number): Promise<void> {
     if (Date.now() >= deadline) {
         throw new Error(`page did not finish loading: ${url}`);
     }
     const waitMs = Math.min(100, Math.max(0, deadline - Date.now()));
     await sleep(waitMs);
-    const state = await evalJs(ctx, "document.readyState", deadline - Date.now());
+    const state = await evalJs(context, "document.readyState", deadline - Date.now());
     if (state === "complete") {
         return;
     }
-    await pollReadyState(ctx, url, deadline);
+    await pollReadyState(context, url, deadline);
 }
 
-async function navigatePage(ctx: CdpCtx, url: string): Promise<void> {
-    const result = await sendCommand(ctx, request("Page.navigate", { url }));
+async function navigatePage(context: CdpContext, url: string): Promise<void> {
+    const result = await sendCommand(context, request("Page.navigate", { url }));
     const { errorText } = result;
     if (typeof errorText === "string" && errorText) {
         throw new Error(`could not navigate to ${url}: ${errorText}`);
     }
-    await pollReadyState(ctx, url, Date.now() + COMMAND_TIMEOUT_MS);
+    await pollReadyState(context, url, Date.now() + COMMAND_TIMEOUT_MS);
 }
 
 function clickExpression(target: ClickTarget): string {
@@ -93,11 +93,11 @@ function clickExpression(target: ClickTarget): string {
     })()`;
 }
 
-async function clickAt(ctx: CdpCtx, target: ClickTarget): Promise<void> {
-    const point = (await evalJs(ctx, clickExpression(target))) as { x: number; y: number };
-    await mouseCommand(ctx, "mouseMoved", point);
-    await mouseCommand(ctx, "mousePressed", point);
-    await mouseCommand(ctx, "mouseReleased", point);
+async function clickAt(context: CdpContext, target: ClickTarget): Promise<void> {
+    const point = (await evalJs(context, clickExpression(target))) as { x: number; y: number };
+    await mouseCommand(context, "mouseMoved", point);
+    await mouseCommand(context, "mousePressed", point);
+    await mouseCommand(context, "mouseReleased", point);
 }
 
 function keyBase(definition: KeyDefinition): Record<string, unknown> {
@@ -118,21 +118,21 @@ function keyUpParams(definition: KeyDefinition): Record<string, unknown> {
     return { type: "keyUp", ...keyBase(definition) };
 }
 
-async function pressKey(ctx: CdpCtx, key: string): Promise<void> {
+async function pressKey(context: CdpContext, key: string): Promise<void> {
     const definition = KEY_DEFINITIONS[key] ?? null;
     if (!definition) {
         throw new Error(`unsupported key: ${key}`);
     }
-    await sendCommand(ctx, request("Input.dispatchKeyEvent", keyDownParams(definition)));
-    await sendCommand(ctx, request("Input.dispatchKeyEvent", keyUpParams(definition)));
+    await sendCommand(context, request("Input.dispatchKeyEvent", keyDownParams(definition)));
+    await sendCommand(context, request("Input.dispatchKeyEvent", keyUpParams(definition)));
 }
 
-async function pollSelector(ctx: CdpCtx, selector: string, deadline: number): Promise<void> {
+async function pollSelector(context: CdpContext, selector: string, deadline: number): Promise<void> {
     if (Date.now() >= deadline) {
         throw new Error(`timed out waiting for ${selector}`);
     }
     const found = await evalJs(
-        ctx,
+        context,
         `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
         deadline - Date.now(),
     );
@@ -141,15 +141,15 @@ async function pollSelector(ctx: CdpCtx, selector: string, deadline: number): Pr
     }
     const waitMs = Math.min(100, Math.max(0, deadline - Date.now()));
     await sleep(waitMs);
-    await pollSelector(ctx, selector, deadline);
+    await pollSelector(context, selector, deadline);
 }
 
-async function waitForSelector(ctx: CdpCtx, selector: string, timeoutMs: number): Promise<void> {
-    await pollSelector(ctx, selector, Date.now() + timeoutMs);
+async function waitForSelector(context: CdpContext, selector: string, timeoutMs: number): Promise<void> {
+    await pollSelector(context, selector, Date.now() + timeoutMs);
 }
 
-async function shotFile(ctx: CdpCtx, file: string): Promise<void> {
-    const result = await sendCommand(ctx, request("Page.captureScreenshot", { format: "png" }));
+async function shotFile(context: CdpContext, file: string): Promise<void> {
+    const result = await sendCommand(context, request("Page.captureScreenshot", { format: "png" }));
     const data = result.data as string | null;
     if (!data) {
         throw new Error("screenshot returned no data");
@@ -157,7 +157,7 @@ async function shotFile(ctx: CdpCtx, file: string): Promise<void> {
     await write(file, Buffer.from(data, "base64"));
 }
 
-async function sendScreencastStart(ctx: CdpCtx): Promise<void> {
+async function sendScreencastStart(context: CdpContext): Promise<void> {
     const params: Record<string, unknown> = {
         format: "jpeg",
         quality: 80,
@@ -165,76 +165,76 @@ async function sendScreencastStart(ctx: CdpCtx): Promise<void> {
         maxHeight: 900,
         everyNthFrame: 1,
     };
-    await sendCommand(ctx, request("Page.startScreencast", params));
+    await sendCommand(context, request("Page.startScreencast", params));
 }
 
-async function startScreencast(ctx: CdpCtx, onFrame: FrameHandler): Promise<void> {
-    if (ctx.onFrame) {
+async function startScreencast(context: CdpContext, onFrame: FrameHandler): Promise<void> {
+    if (context.onFrame) {
         throw new Error("screencast already started");
     }
-    ctx.frameFailure = null;
-    ctx.onFrame = onFrame;
+    context.frameFailure = null;
+    context.onFrame = onFrame;
     try {
-        await sendScreencastStart(ctx);
+        await sendScreencastStart(context);
     } catch (error) {
-        ctx.onFrame = null;
+        context.onFrame = null;
         throw error;
     }
 }
 
-async function stopScreencast(ctx: CdpCtx): Promise<void> {
+async function stopScreencast(context: CdpContext): Promise<void> {
     try {
-        await sendCommand(ctx, request("Page.stopScreencast"));
+        await sendCommand(context, request("Page.stopScreencast"));
     } finally {
-        ctx.onFrame = null;
-        await (ctx.drain ?? Promise.resolve());
+        context.onFrame = null;
+        await (context.drain ?? Promise.resolve());
     }
-    if (ctx.frameFailure) {
-        throw ctx.frameFailure.error;
+    if (context.frameFailure) {
+        throw context.frameFailure.error;
     }
 }
 
-async function closeBrowser(ctx: CdpCtx): Promise<void> {
-    ctx.onFrame = null;
-    disconnectPending(ctx);
-    ctx.ws.close();
-    await (ctx.drain ?? Promise.resolve());
-    await ctx.dispose();
+async function closeBrowser(context: CdpContext): Promise<void> {
+    context.onFrame = null;
+    disconnectPending(context);
+    context.ws.close();
+    await (context.drain ?? Promise.resolve());
+    await context.dispose();
 }
 
-async function insertText(ctx: CdpCtx, text: string): Promise<void> {
-    await sendCommand(ctx, request("Input.insertText", { text }));
+async function insertText(context: CdpContext, text: string): Promise<void> {
+    await sendCommand(context, request("Input.insertText", { text }));
 }
 
-function buildBrowser(ctx: CdpCtx): Browser {
+function buildBrowser(context: CdpContext): Browser {
     return {
-        navigate: (url: string) => navigatePage(ctx, url),
-        eval: (expression: string) => evalJs(ctx, expression),
-        click: (selector: string, fx = 0.5, fy = 0.5) => clickAt(ctx, { selector, fx, fy }),
-        hover: (x, y, modifiers) => mouseCommand(ctx, "mouseMoved", { x, y, modifiers }),
-        mouseDown: (x, y, modifiers) => mouseCommand(ctx, "mousePressed", { x, y, modifiers }),
-        mouseUp: (x, y, modifiers) => mouseCommand(ctx, "mouseReleased", { x, y, modifiers }),
-        type: (text: string) => insertText(ctx, text),
-        press: (key: string) => pressKey(ctx, key),
-        startScreencast: (onFrame: FrameHandler) => startScreencast(ctx, onFrame),
-        stopScreencast: () => stopScreencast(ctx),
-        waitFor: (selector: string, timeoutMs = 5000) => waitForSelector(ctx, selector, timeoutMs),
-        shot: (file: string) => shotFile(ctx, file),
-        close: () => closeBrowser(ctx),
+        navigate: (url: string) => navigatePage(context, url),
+        eval: (expression: string) => evalJs(context, expression),
+        click: (selector: string, fx = 0.5, fy = 0.5) => clickAt(context, { selector, fx, fy }),
+        hover: (x, y, modifiers) => mouseCommand(context, "mouseMoved", { x, y, modifiers }),
+        mouseDown: (x, y, modifiers) => mouseCommand(context, "mousePressed", { x, y, modifiers }),
+        mouseUp: (x, y, modifiers) => mouseCommand(context, "mouseReleased", { x, y, modifiers }),
+        type: (text: string) => insertText(context, text),
+        press: (key: string) => pressKey(context, key),
+        startScreencast: (onFrame: FrameHandler) => startScreencast(context, onFrame),
+        stopScreencast: () => stopScreencast(context),
+        waitFor: (selector: string, timeoutMs = 5000) => waitForSelector(context, selector, timeoutMs),
+        shot: (file: string) => shotFile(context, file),
+        close: () => closeBrowser(context),
     };
 }
 
 async function attachBrowser(ws: WebSocket, dispose: () => Promise<void>): Promise<Browser> {
-    const ctx = createCdp(ws, dispose);
-    await sendCommand(ctx, request("Page.enable"));
+    const context = createCdp(ws, dispose);
+    await sendCommand(context, request("Page.enable"));
     const metrics: Record<string, unknown> = {
         width: 1280,
         height: 900,
         deviceScaleFactor: 1,
         mobile: false,
     };
-    await sendCommand(ctx, request("Emulation.setDeviceMetricsOverride", metrics));
-    return buildBrowser(ctx);
+    await sendCommand(context, request("Emulation.setDeviceMetricsOverride", metrics));
+    return buildBrowser(context);
 }
 
 export { attachBrowser, type Browser };

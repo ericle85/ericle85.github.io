@@ -28,8 +28,8 @@ async function waitForDevtools(port: number, deadline: number): Promise<boolean>
     if (Date.now() >= deadline) {
         return false;
     }
-    const res = await fetchOrNull(`http://127.0.0.1:${port}/json/version`);
-    if (res && res.ok) {
+    const response = await fetchOrNull(`http://127.0.0.1:${port}/json/version`);
+    if (response && response.ok) {
         return true;
     }
     await sleep(100);

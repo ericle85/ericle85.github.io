@@ -21,6 +21,12 @@ function pressArrow(editor: Editor, key: keyof typeof arrowCodes, repeat = false
     return event;
 }
 
+function noteSubpagePosition(positions: number[], node: { type: { name: string } }, pos: number): void {
+    if (node.type.name === "subpage") {
+        positions.push(pos);
+    }
+}
+
 test.each(["doc", "bulletList", "orderedList"])("page block arrow navigation does not wrap in a %s", (type) => {
     const element = domDocument.createElement("div");
     domDocument.body.append(element);
@@ -36,11 +42,7 @@ test.each(["doc", "bulletList", "orderedList"])("page block arrow navigation doe
     });
 
     const positions: number[] = [];
-    editor.state.doc.descendants((node, pos) => {
-        if (node.type.name === "subpage") {
-            positions.push(pos);
-        }
-    });
+    editor.state.doc.descendants((node, pos) => noteSubpagePosition(positions, node, pos));
     const [first, second] = positions as [number, number];
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, second)));
     pressArrow(editor, "ArrowUp");

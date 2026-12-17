@@ -1,5 +1,7 @@
 import type { Editor } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, type Transaction } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+import { addPage } from "../../lib/store";
 import {
     applyPickerTransaction,
     currentBlockPos,
@@ -12,7 +14,6 @@ import {
     type PickerState,
 } from "./page-picker-core";
 import { createPickerPopup } from "./page-picker-popup";
-import { addPage } from "../../lib/store";
 import { insertSubpageLink } from "./subpage-insert";
 
 interface Controller {
@@ -26,106 +27,137 @@ interface Controller {
 }
 
 const controllers = new WeakMap<Editor, Controller>();
+const keys: Record<string, (controller: Controller) => void> = {
+    ArrowUp: (controller) => controller.move(-1),
+    ArrowDown: (controller) => controller.move(1),
+    Enter: (controller) => controller.choose(),
+    Escape: (controller) => controller.close(),
+    Backspace: (controller) => controller.backspace(),
+};
 
 function handleKey(controller: Controller, event: KeyboardEvent): boolean {
-    if (event.key === "ArrowUp") {
-        controller.move(-1);
-        return true;
+    const action = keys[event.key];
+    if (!action) {
+        return false;
     }
-    if (event.key === "ArrowDown") {
-        controller.move(1);
-        return true;
+    action(controller);
+    return true;
+}
+
+function dispatchMeta(editor: Editor, meta: PickerMeta): void {
+    const tr = editor.state.tr.setMeta(pagePickerKey, meta).setMeta("addToHistory", false);
+    editor.view.dispatch(tr);
+}
+
+function insertChoice(editor: Editor, currentSlug: string, choice: PageChoice): void {
+    if (choice.kind === "existing") {
+        insertSubpageLink(editor, choice.slug);
+        return;
     }
-    if (event.key === "Enter") {
-        controller.choose();
-        return true;
+    insertSubpageLink(editor, addPage(currentSlug).slug);
+}
+
+function choicesFor(state: PickerState, currentSlug: string): PageChoice[] | false {
+    if (!state.active) {
+        return false;
     }
-    if (event.key === "Escape") {
-        controller.close();
-        return true;
+    return filterPageChoices(state.query, currentSlug);
+}
+
+function typeQuery(editor: Editor, state: PickerState, text: string): void {
+    dispatchMeta(editor, { type: "query", query: state.query + text });
+}
+
+function backspaceQuery(editor: Editor, state: PickerState): void {
+    if (state.query.length === 0) {
+        dispatchMeta(editor, { type: "close" });
+        return;
     }
-    if (event.key === "Backspace") {
-        controller.backspace();
-        return true;
-    }
-    return false;
+    dispatchMeta(editor, { type: "query", query: state.query.slice(0, -1) });
 }
 
 function createController(editor: Editor): Controller {
     let currentSlug = "";
     let latestState: PickerState = inactiveState;
-    const dispatchMeta = (meta: PickerMeta): void => {
-        const tr = editor.state.tr.setMeta(pagePickerKey, meta).setMeta("addToHistory", false);
-        editor.view.dispatch(tr);
-    };
-    const close = () => dispatchMeta({ type: "close" });
+    const close = (): void => dispatchMeta(editor, { type: "close" });
     const choose = (choice: PageChoice): void => {
         close();
-        if (choice.kind === "existing") {
-            insertSubpageLink(editor, choice.slug);
-            return;
-        }
-        insertSubpageLink(editor, addPage(currentSlug).slug);
+        insertChoice(editor, currentSlug, choice);
     };
     const popup = createPickerPopup(editor, choose, close);
+    const sync = (state: PickerState): void => {
+        latestState = state;
+        popup.sync(state, choicesFor(state, currentSlug));
+    };
+    const open = (slug: string): void => {
+        currentSlug = slug;
+        dispatchMeta(editor, { type: "open", blockPos: currentBlockPos(editor.state) });
+    };
     return {
-        open: (slug) => {
-            currentSlug = slug;
-            dispatchMeta({ type: "open", blockPos: currentBlockPos(editor.state) });
-        },
+        open,
         close,
-        sync: (state) => {
-            latestState = state;
-            popup.sync(state, state.active && filterPageChoices(state.query, currentSlug));
-        },
+        sync,
         move: popup.move,
         choose: popup.choose,
-        typeText: (text) => dispatchMeta({ type: "query", query: latestState.query + text }),
-        backspace: () => {
-            if (latestState.query.length === 0) {
-                dispatchMeta({ type: "close" });
-                return;
-            }
-            dispatchMeta({ type: "query", query: latestState.query.slice(0, -1) });
-        },
+        typeText: (text) => typeQuery(editor, latestState, text),
+        backspace: () => backspaceQuery(editor, latestState),
     };
 }
 
+function handlePickerKey(view: EditorView, event: KeyboardEvent, controller: Controller): boolean {
+    const state = pagePickerState(view.state);
+    if (!state?.active) {
+        return false;
+    }
+    return handleKey(controller, event);
+}
+
+function handlePickerText(view: EditorView, text: string, controller: Controller): boolean {
+    const state = pagePickerState(view.state);
+    if (!state?.active) {
+        return false;
+    }
+    controller.typeText(text);
+    return true;
+}
+
+function syncFromView(controller: Controller, view: EditorView): void {
+    const state = pagePickerKey.getState(view.state);
+    if (state) {
+        controller.sync(state);
+    }
+}
+
+function pickerProps(controller: Controller) {
+    const handleKeyDown = (view: EditorView, event: KeyboardEvent): boolean => handlePickerKey(view, event, controller);
+    const handleTextInput = (
+        view: EditorView,
+        ...rest: [number, number, string, (transaction: Transaction) => void]
+    ): boolean => handlePickerText(view, rest[2], controller);
+    return { handleKeyDown, handleTextInput };
+}
+
+function pickerView(controller: Controller) {
+    const update = (view: EditorView): void => syncFromView(controller, view);
+    const destroy = (): void => controller.sync(inactiveState);
+    return { update, destroy };
+}
+
+interface PickerPluginState {
+    init: () => PickerState;
+    apply: (tr: Transaction, previous: PickerState) => PickerState;
+}
+
 function pickerPlugin(controller: Controller): Plugin<PickerState> {
+    const state: PickerPluginState = {
+        init: () => inactiveState,
+        apply: (tr, previous) => applyPickerTransaction(tr, previous),
+    };
     return new Plugin<PickerState>({
         key: pagePickerKey,
-        state: {
-            init: () => inactiveState,
-            apply: (tr, previous) => applyPickerTransaction(tr, previous),
-        },
-        props: {
-            handleKeyDown: (view, event) => {
-                const state = pagePickerState(view.state);
-                if (!state?.active) {
-                    return false;
-                }
-                return handleKey(controller, event);
-            },
-            handleTextInput: (view, ...rest) => {
-                const state = pagePickerState(view.state);
-                if (!state?.active) {
-                    return false;
-                }
-                controller.typeText(rest[2]);
-                return true;
-            },
-        },
-        view: () => ({
-            update: (view) => {
-                const state = pagePickerKey.getState(view.state);
-                if (state) {
-                    controller.sync(state);
-                }
-            },
-            destroy: () => {
-                controller.sync(inactiveState);
-            },
-        }),
+        state,
+        props: pickerProps(controller),
+        view: () => pickerView(controller),
     });
 }
 

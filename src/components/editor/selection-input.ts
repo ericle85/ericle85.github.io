@@ -3,14 +3,14 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { isSlashMenuOpen } from "../slash-menu/slash-menu";
 import {
-    blockEls,
+    blockElements,
     clearCaret,
     clearSelection,
     deleteSelected,
-    hidePointer,
     markSelected,
     selectedIndices,
 } from "./block-selection";
+import { hidePointer } from "./block-selection-plugin";
 import { selectionRows } from "./selection-rows";
 
 interface SelectionInput {
@@ -26,30 +26,28 @@ interface SelectionRange {
     signature: string;
 }
 
-function cursorRow(editor: Editor): number {
-    const { doc, selection } = editor.state;
-    const pos = selection.from;
-    return selectionRows(doc).reduce((closest, row, index) => {
-        if (row.pos <= pos && pos < row.pos + row.node.nodeSize) {
-            return index;
-        }
-        return closest;
-    }, -1);
+interface RangeControls {
+    current: () => SelectionRange | null;
+    expand: (anchor: number, head: number) => void;
+    reset: () => void;
 }
 
-function rowAtTarget(editor: Editor, target: EventTarget | null): number {
+function cursorBlockIndex(editor: Editor): number {
+    const { doc, selection } = editor.state;
+    const pos = selection.from;
+    const matches = selectionRows(doc).map((row) => row.pos <= pos && pos < row.pos + row.node.nodeSize);
+    return matches.lastIndexOf(true);
+}
+
+function blockIndexAtTarget(editor: Editor, target: EventTarget | null): number {
     if (!(target instanceof HTMLElement)) {
         return -1;
     }
-    return blockEls(editor).reduce((closest, block, index) => {
-        if (block.contains(target)) {
-            return index;
-        }
-        return closest;
-    }, -1);
+    const matches = blockElements(editor).map((block) => block.contains(target));
+    return matches.lastIndexOf(true);
 }
 
-function foreignField(editor: Editor, target: EventTarget | null): boolean {
+function isForeignField(editor: Editor, target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) {
         return false;
     }
@@ -57,80 +55,102 @@ function foreignField(editor: Editor, target: EventTarget | null): boolean {
     return field !== null && field !== editor.view.dom;
 }
 
-function selectRows(editor: Editor, indices: number[]): void {
+function selectBlocks(editor: Editor, indices: number[]): void {
     clearCaret(editor);
     markSelected(editor, indices);
 }
 
-function selectAll(editor: Editor, target: EventTarget | null): void {
-    const row = cursorRow(editor);
-    if (target === editor.view.dom && row >= 0 && selectedIndices(editor).length === 0) {
-        selectRows(editor, [row]);
+function selectAllBlocks(editor: Editor, target: EventTarget | null): void {
+    const row = cursorBlockIndex(editor);
+    const insideEmptySelection = target === editor.view.dom && row >= 0 && selectedIndices(editor).length === 0;
+    if (insideEmptySelection) {
+        selectBlocks(editor, [row]);
         return;
     }
-    selectRows(
+    selectBlocks(
         editor,
         selectionRows(editor.state.doc).map((_, index) => index),
     );
 }
 
-function escapeSelection(editor: Editor, target: EventTarget | null): boolean {
+function handleEscape(editor: Editor, target: EventTarget | null): boolean {
     if (selectedIndices(editor).length > 0) {
         clearSelection(editor);
         return true;
     }
-    const row = cursorRow(editor);
+    const row = cursorBlockIndex(editor);
     if (target === editor.view.dom && row >= 0) {
-        selectRows(editor, [row]);
+        selectBlocks(editor, [row]);
         return true;
     }
     return false;
 }
 
-function toggleRow(editor: Editor, index: number): void {
+function ownerIndex(editor: Editor, rowIndex: number): number | undefined {
     const rows = selectionRows(editor.state.doc);
-    const { pos } = rows[index]!;
-    const indices = selectedIndices(editor);
-    const owner = indices.find((i) => pos >= rows[i]!.pos && pos < rows[i]!.pos + rows[i]!.node.nodeSize);
-    if (typeof owner === "number") {
-        selectRows(
-            editor,
-            indices.filter((i) => i !== owner),
-        );
-        return;
-    }
-    selectRows(editor, [...indices, index]);
+    const { pos } = rows[rowIndex]!;
+    return selectedIndices(editor).find((index) => {
+        const row = rows[index]!;
+        return pos >= row.pos && pos < row.pos + row.node.nodeSize;
+    });
 }
 
-interface RangeControls {
-    current: () => SelectionRange | null;
-    expand: (anchor: number, head: number) => void;
-    reset: () => void;
+function toggleBlock(editor: Editor, index: number): void {
+    const owner = ownerIndex(editor, index);
+    if (typeof owner === "number") {
+        const remaining = selectedIndices(editor).filter((selected) => selected !== owner);
+        selectBlocks(editor, remaining);
+        return;
+    }
+    selectBlocks(editor, [...selectedIndices(editor), index]);
+}
+
+function activeRange(range: SelectionRange | null, editor: Editor): SelectionRange | null {
+    if (range?.doc !== editor.state.doc) {
+        return null;
+    }
+    if (range.signature !== selectedIndices(editor).join(",")) {
+        return null;
+    }
+    return range;
+}
+
+function expandRange(editor: Editor, anchor: number, head: number): SelectionRange {
+    const start = Math.min(anchor, head);
+    const length = Math.abs(head - anchor) + 1;
+    selectBlocks(
+        editor,
+        Array.from({ length }, (_, index) => start + index),
+    );
+    return { anchor, head, doc: editor.state.doc, signature: selectedIndices(editor).join(",") };
 }
 
 function createRange(editor: Editor): RangeControls {
     let range: SelectionRange | null = null;
-    const current = () => {
-        if (range?.doc === editor.state.doc && range.signature === selectedIndices(editor).join(",")) {
-            return range;
-        }
-        return null;
+    const setRange = (anchor: number, head: number): void => {
+        range = expandRange(editor, anchor, head);
     };
-    const expand = (anchor: number, head: number): void => {
-        const start = Math.min(anchor, head);
-        selectRows(
-            editor,
-            Array.from({ length: Math.abs(head - anchor) + 1 }, (_, index) => start + index),
-        );
-        range = { anchor, head, doc: editor.state.doc, signature: selectedIndices(editor).join(",") };
+    const resetRange = (): void => {
+        range = null;
     };
     return {
-        current,
-        expand,
-        reset: () => {
-            range = null;
-        },
+        current: () => activeRange(range, editor),
+        expand: setRange,
+        reset: resetRange,
     };
+}
+
+function arrowEnds(indices: number[], down: boolean): { anchor: number; head: number; delta: number } {
+    if (down) {
+        return { anchor: indices[0]!, head: indices.at(-1)!, delta: 1 };
+    }
+    return { anchor: indices.at(-1)!, head: indices[0]!, delta: -1 };
+}
+
+function nextArrowIndex(editor: Editor, range: RangeControls, step: { head: number; delta: number }): number {
+    const previous = range.current();
+    const lastIndex = selectionRows(editor.state.doc).length - 1;
+    return Math.max(0, Math.min(lastIndex, (previous?.head ?? step.head) + step.delta));
 }
 
 function handleArrow(editor: Editor, range: RangeControls, event: KeyboardEvent): boolean {
@@ -138,24 +158,20 @@ function handleArrow(editor: Editor, range: RangeControls, event: KeyboardEvent)
     if (indices.length === 0 || event.metaKey || event.ctrlKey || event.altKey) {
         return false;
     }
-    const down = event.key === "ArrowDown";
-    let anchor = indices.at(-1)!;
-    let head = indices[0]!;
-    let delta = -1;
-    if (down) {
-        [anchor, head] = [head, anchor];
-        delta = 1;
-    }
-    const previous = range.current();
-    const next = Math.max(0, Math.min(selectionRows(editor.state.doc).length - 1, (previous?.head ?? head) + delta));
+    const ends = arrowEnds(indices, event.key === "ArrowDown");
+    const next = nextArrowIndex(editor, range, ends);
     hidePointer(editor);
-    blockEls(editor)[next]?.scrollIntoView({ block: "nearest" });
+    blockElements(editor)[next]?.scrollIntoView({ block: "nearest" });
     if (event.shiftKey) {
-        range.expand(previous?.anchor ?? anchor, next);
+        range.expand(range.current()?.anchor ?? ends.anchor, next);
         return true;
     }
     range.expand(next, next);
     return true;
+}
+
+function caretPositionForRow(row: { pos: number; node: PMNode }): number {
+    return row.pos + row.node.nodeSize - 1;
 }
 
 function openSelected(editor: Editor): boolean {
@@ -168,13 +184,12 @@ function openSelected(editor: Editor): boolean {
         return false;
     }
     clearSelection(editor);
-    if (row.node.isTextblock) {
-        const pos = row.pos + row.node.nodeSize - 1;
-        const selection = TextSelection.near(editor.state.doc.resolve(pos));
-        editor.chain().focus().setTextSelection({ from: selection.from, to: selection.to }).run();
+    if (!row.node.isTextblock) {
+        editor.chain().focus().setNodeSelection(row.pos).run();
         return true;
     }
-    editor.chain().focus().setNodeSelection(row.pos).run();
+    const selection = TextSelection.near(editor.state.doc.resolve(caretPositionForRow(row)));
+    editor.chain().focus().setTextSelection({ from: selection.from, to: selection.to }).run();
     return true;
 }
 
@@ -187,45 +202,53 @@ function clickBlock(editor: Editor, event: MouseEvent, row: number): void {
     editor.chain().focus().setTextSelection({ from: selection.from, to: selection.to }).run();
 }
 
+function mouseDown(editor: Editor, range: RangeControls, event: MouseEvent): boolean {
+    const row = blockIndexAtTarget(editor, event.target);
+    if (event.button !== 0 || !event.shiftKey || row < 0) {
+        range.reset();
+        return false;
+    }
+    if (event.metaKey || event.altKey) {
+        range.reset();
+        toggleBlock(editor, row);
+        return true;
+    }
+    const anchor = range.current()?.anchor ?? selectedIndices(editor)[0] ?? cursorBlockIndex(editor);
+    range.expand(Math.max(0, anchor), row);
+    return true;
+}
+
+function keyDown(editor: Editor, range: RangeControls, event: KeyboardEvent): boolean {
+    if (event.isComposing || isForeignField(editor, event.target) || isSlashMenuOpen()) {
+        return false;
+    }
+    if (event.key === "Escape") {
+        range.reset();
+        return handleEscape(editor, event.target);
+    }
+    const commandKey = event.metaKey || event.ctrlKey;
+    const plainCommand = commandKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "a";
+    if (plainCommand) {
+        range.reset();
+        selectAllBlocks(editor, event.target);
+        return true;
+    }
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        return handleArrow(editor, range, event);
+    }
+    if (event.key === "Enter") {
+        return openSelected(editor);
+    }
+    return (event.key === "Backspace" || event.key === "Delete") && deleteSelected(editor);
+}
+
 function createSelectionInput(editor: Editor): SelectionInput {
     const range = createRange(editor);
-    const mouseDown = (event: MouseEvent): boolean => {
-        const row = rowAtTarget(editor, event.target);
-        if (event.button !== 0 || !event.shiftKey || row < 0) {
-            range.reset();
-            return false;
-        }
-        if (event.metaKey || event.altKey) {
-            range.reset();
-            toggleRow(editor, row);
-            return true;
-        }
-        const anchor = range.current()?.anchor ?? selectedIndices(editor)[0] ?? cursorRow(editor);
-        range.expand(Math.max(0, anchor), row);
-        return true;
+    return {
+        mouseDown: (event) => mouseDown(editor, range, event),
+        clickBlock: (event, row) => clickBlock(editor, event, row),
+        keyDown: (event) => keyDown(editor, range, event),
     };
-    const keyDown = (event: KeyboardEvent): boolean => {
-        if (event.isComposing || foreignField(editor, event.target) || isSlashMenuOpen()) {
-            return false;
-        }
-        if (event.key === "Escape") {
-            range.reset();
-            return escapeSelection(editor, event.target);
-        }
-        if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "a") {
-            range.reset();
-            selectAll(editor, event.target);
-            return true;
-        }
-        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-            return handleArrow(editor, range, event);
-        }
-        if (event.key === "Enter") {
-            return openSelected(editor);
-        }
-        return (event.key === "Backspace" || event.key === "Delete") && deleteSelected(editor);
-    };
-    return { mouseDown, clickBlock: (event, row) => clickBlock(editor, event, row), keyDown };
 }
 
 export { createSelectionInput, type SelectionInput };

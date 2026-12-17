@@ -24,32 +24,46 @@ function toPageState(opened: OpenedPage | null, pageId: string | null): PageStat
     return { kind: "ready", content: opened.content };
 }
 
+interface LoadGuard {
+    active: boolean;
+}
+
+type SetOpenedPage = (opened: OpenedPage) => void;
+
+async function readOpenedPage(pageId: string, guard: LoadGuard, setOpened: SetOpenedPage): Promise<void> {
+    const content = await loadContent(pageId);
+    if (!guard.active) {
+        return;
+    }
+    setOpened({ pageId, content });
+}
+
+function finishLoading(guard: LoadGuard): void {
+    guard.active = false;
+    flushDrafts();
+}
+
+function startLoadingPage(pageId: string | null, setOpened: SetOpenedPage): (() => void) | undefined {
+    if (pageId === null) {
+        return;
+    }
+    const guard: LoadGuard = { active: true };
+    readOpenedPage(pageId, guard, setOpened);
+    return () => finishLoading(guard);
+}
+
+function savePageEdits(pageId: string | null, content: JSONContent, setOpened: SetOpenedPage): void {
+    if (pageId === null) {
+        return;
+    }
+    setContent(pageId, content);
+    setOpened({ pageId, content });
+}
+
 function useOpenPage(pageId: string | null): OpenPage {
     const [opened, setOpened] = useState<OpenedPage | null>(null);
-    useEffect(() => {
-        if (pageId === null) {
-            return;
-        }
-        let active = true;
-        const read = async () => {
-            const content = await loadContent(pageId);
-            if (active) {
-                setOpened({ pageId, content });
-            }
-        };
-        read();
-        return () => {
-            active = false;
-            flushDrafts();
-        };
-    }, [pageId]);
-    const saveEditsLocally = (content: JSONContent) => {
-        if (pageId === null) {
-            return;
-        }
-        setContent(pageId, content);
-        setOpened({ pageId, content });
-    };
+    useEffect(() => startLoadingPage(pageId, setOpened), [pageId]);
+    const saveEditsLocally = (content: JSONContent) => savePageEdits(pageId, content, setOpened);
     return { pageState: toPageState(opened, pageId), saveEditsLocally };
 }
 

@@ -2,11 +2,11 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { isListType } from "../blocks/list";
 
-interface Unit extends UnitDescriptor {
+interface DraggableBlock extends BlockDescriptor {
     el: HTMLElement;
 }
 
-interface UnitDescriptor {
+interface BlockDescriptor {
     pos: number;
     size: number;
     docIndex: number;
@@ -20,115 +20,125 @@ type Drop =
     | { type: "splitList"; listDocIndex: number; splitPos: number }
     | null;
 
-interface Candidate {
-    u: Unit;
+interface ListDropCandidate {
+    block: DraggableBlock;
     after: boolean;
 }
 
 interface ListDropContext {
-    us: Unit[];
-    from: Unit;
-    next: Unit | null;
-    prev: Unit | null;
+    blocks: DraggableBlock[];
+    dragged: DraggableBlock;
+    next: DraggableBlock | null;
+    previous: DraggableBlock | null;
 }
 
-function isAdjacentToDragged(candidate: Candidate, from: Unit): boolean {
-    const { u, after } = candidate;
-    if (u.pos === from.pos) {
+function isAdjacentToDragged(candidate: ListDropCandidate, dragged: DraggableBlock): boolean {
+    const { block, after } = candidate;
+    if (block.pos === dragged.pos) {
         return true;
     }
-    if (!after && u.pos === from.pos + from.size) {
+    if (!after && block.pos === dragged.pos + dragged.size) {
         return true;
     }
-    return after && u.pos + u.size === from.pos;
+    return after && block.pos + block.size === dragged.pos;
 }
 
-function listCandidates(next: Unit | null, prev: Unit | null, listType: string): Candidate[] {
-    const candidates: Candidate[] = [];
+function listDropCandidates(
+    next: DraggableBlock | null,
+    previous: DraggableBlock | null,
+    listType: string,
+): ListDropCandidate[] {
+    const candidates: ListDropCandidate[] = [];
     if (next && next.listType === listType) {
-        candidates.push({ u: next, after: false });
+        candidates.push({ block: next, after: false });
     }
-    if (prev && prev.listType === listType) {
-        candidates.push({ u: prev, after: true });
+    if (previous && previous.listType === listType) {
+        candidates.push({ block: previous, after: true });
     }
     return candidates;
 }
 
-function newListTargetIndex(us: Unit[], next: Unit | null): number {
+function newListTargetIndex(blocks: DraggableBlock[], next: DraggableBlock | null): number {
     if (next) {
         return next.docIndex;
     }
-    const last = us.at(-1) ?? null;
+    const last = blocks.at(-1) ?? null;
     if (!last) {
         return 0;
     }
     return last.docIndex + 1;
 }
 
-function resolveListDrop(ctx: ListDropContext): Drop {
-    const { us, from, next, prev } = ctx;
-    const candidates = listCandidates(next, prev, from.listType ?? "");
-    const target = candidates.find((candidate) => !isAdjacentToDragged(candidate, from));
+function resolveListDrop(context: ListDropContext): Drop {
+    const { blocks, dragged, next, previous } = context;
+    const candidates = listDropCandidates(next, previous, dragged.listType ?? "");
+    const target = candidates.find((candidate) => !isAdjacentToDragged(candidate, dragged));
     if (target) {
-        return { type: "item", targetPos: target.u.pos, after: target.after };
+        return { type: "item", targetPos: target.block.pos, after: target.after };
     }
     if (candidates.length > 0) {
         return null;
     }
-    return { type: "newList", targetIndex: newListTargetIndex(us, next) };
+    return { type: "newList", targetIndex: newListTargetIndex(blocks, next) };
 }
 
-function blockDropTo(from: Unit, to: number): Drop {
-    if (to === from.docIndex || to === from.docIndex + 1) {
+function blockDropTo(dragged: DraggableBlock, to: number): Drop {
+    if (to === dragged.docIndex || to === dragged.docIndex + 1) {
         return null;
     }
     return { type: "block", to };
 }
 
-function splitDropFor(next: Unit, prev: Unit | null): Drop {
-    if (prev === null || prev.docIndex !== next.docIndex) {
+function splitDropFor(next: DraggableBlock, previous: DraggableBlock | null): Drop {
+    if (previous === null || previous.docIndex !== next.docIndex) {
         return null;
     }
     return { type: "splitList", listDocIndex: next.docIndex, splitPos: next.pos };
 }
 
-function endDropTo(from: Unit, prev: Unit | null): Drop {
-    if (!prev) {
+function endDropTo(dragged: DraggableBlock, previous: DraggableBlock | null): Drop {
+    if (!previous) {
         return null;
     }
-    return blockDropTo(from, prev.docIndex + 1);
+    return blockDropTo(dragged, previous.docIndex + 1);
 }
 
-function resolveBlockDrop(from: Unit, next: Unit | null, prev: Unit | null): Drop {
+function resolveNonListDrop(
+    dragged: DraggableBlock,
+    next: DraggableBlock | null,
+    previous: DraggableBlock | null,
+): Drop {
     if (!next) {
-        return endDropTo(from, prev);
+        return endDropTo(dragged, previous);
     }
-    if (next.listType && prev?.listType === next.listType) {
-        return splitDropFor(next, prev);
+    if (next.listType && previous?.listType === next.listType) {
+        return splitDropFor(next, previous);
     }
-    return blockDropTo(from, next.docIndex);
+    return blockDropTo(dragged, next.docIndex);
 }
 
-function resolveDrop(us: Unit[], dragFrom: number, slot: number): Drop {
-    const from = us[dragFrom] ?? null;
-    if (!from) {
+function neighbouringBlocks(
+    blocks: DraggableBlock[],
+    slot: number,
+): { next: DraggableBlock | null; previous: DraggableBlock | null } {
+    const next = blocks[slot] ?? null;
+    const previous = blocks[slot - 1] ?? null;
+    return { next, previous };
+}
+
+function resolveDrop(blocks: DraggableBlock[], draggedIndex: number, slot: number): Drop {
+    const dragged = blocks[draggedIndex] ?? null;
+    if (!dragged) {
         return null;
     }
-    let next: Unit | null = null;
-    if (slot < us.length) {
-        next = us[slot] ?? null;
+    const { next, previous } = neighbouringBlocks(blocks, slot);
+    if (dragged.listType) {
+        return resolveListDrop({ blocks, dragged, next, previous });
     }
-    let prev: Unit | null = null;
-    if (slot > 0) {
-        prev = us[slot - 1] ?? null;
-    }
-    if (from.listType) {
-        return resolveListDrop({ us, from, next, prev });
-    }
-    return resolveBlockDrop(from, next, prev);
+    return resolveNonListDrop(dragged, next, previous);
 }
 
-function descriptorsOf(child: PMNode, pos: number, index: number): UnitDescriptor[] {
+function descriptorsOf(child: PMNode, pos: number, index: number): BlockDescriptor[] {
     if (!isListType(child.type.name)) {
         return [{ pos, size: child.nodeSize, docIndex: index, listType: null }];
     }
@@ -140,23 +150,25 @@ function descriptorsOf(child: PMNode, pos: number, index: number): UnitDescripto
     });
 }
 
-function unitDescriptors(doc: PMNode): UnitDescriptor[] {
+function blockDescriptors(doc: PMNode): BlockDescriptor[] {
     let pos = 0;
     return doc.children.flatMap((child, index) => {
-        const units = descriptorsOf(child, pos, index);
+        const descriptors = descriptorsOf(child, pos, index);
         pos += child.nodeSize;
-        return units;
+        return descriptors;
     });
 }
 
-function topLevelUnits(editor: Editor): Unit[] {
-    return unitDescriptors(editor.state.doc).flatMap((descriptor) => {
-        const el = editor.view.nodeDOM(descriptor.pos);
-        if (el instanceof HTMLElement) {
-            return [{ el, ...descriptor }];
-        }
-        return [];
-    });
+function draggableBlock(editor: Editor, descriptor: BlockDescriptor): DraggableBlock[] {
+    const el = editor.view.nodeDOM(descriptor.pos);
+    if (el instanceof HTMLElement) {
+        return [{ el, ...descriptor }];
+    }
+    return [];
 }
 
-export { resolveDrop, topLevelUnits, type Drop, type Unit, type UnitDescriptor, unitDescriptors };
+function topLevelBlocks(editor: Editor): DraggableBlock[] {
+    return blockDescriptors(editor.state.doc).flatMap((descriptor) => draggableBlock(editor, descriptor));
+}
+
+export { blockDescriptors, resolveDrop, topLevelBlocks, type BlockDescriptor, type DraggableBlock, type Drop };

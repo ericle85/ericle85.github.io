@@ -1,118 +1,19 @@
-import { type Editor, Extension } from "@tiptap/core";
-import {
-    NodeSelection,
-    Plugin,
-    PluginKey,
-    Selection,
-    TextSelection,
-    type EditorState,
-    type Transaction,
-} from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { unitDescriptors } from "../drag-handle/drag-handle-drop";
+import type { Editor } from "@tiptap/core";
+import { TextSelection, type PluginKey, type Transaction } from "@tiptap/pm/state";
+import { blockDescriptors } from "../drag-handle/drag-handle-drop";
+import { DRAGGING_KEY, SELECTION_KEY } from "./block-selection-plugin";
+import { insertNested, insertRows, moveRows, removeRows } from "./selection-row-moves";
 import {
     canDropNested,
     dragRowIndices,
-    insertNested,
-    insertRows,
     nestedDropAt,
-    moveRows,
     type NestedDrop,
-    removeRows,
+    type SelectionRow,
     selectedRows,
     selectionRows,
 } from "./selection-rows";
 
-const SELECTION_KEY = new PluginKey<Set<number>>("blockSelection");
-const DRAGGING_KEY = new PluginKey<Set<number>>("blockDragging");
-
-function blockDecorations(state: EditorState, indices: Set<number>, className: string): Decoration[] {
-    return selectedRows(selectionRows(state.doc), [...indices]).map(({ pos, node }) =>
-        Decoration.node(pos, pos + node.nodeSize, { class: className }),
-    );
-}
-
-function decorationSet(state: EditorState, key: PluginKey<Set<number>>, className: string): DecorationSet {
-    const indices = key.getState(state);
-    if (!indices || indices.size === 0) {
-        return DecorationSet.empty;
-    }
-    return DecorationSet.create(state.doc, blockDecorations(state, indices, className));
-}
-
-function nextBlockIndices(tr: Transaction, old: Set<number>, key: PluginKey<Set<number>>): Set<number> {
-    if (tr.docChanged) {
-        return new Set();
-    }
-    const meta = tr.getMeta(key);
-    if (meta instanceof Set) {
-        return meta as Set<number>;
-    }
-    return old;
-}
-
-function blockPlugin(key: PluginKey<Set<number>>, className: string): Plugin<Set<number>> {
-    return new Plugin({
-        key,
-        state: { init: () => new Set<number>(), apply: (tr, old) => nextBlockIndices(tr, old, key) },
-        props: { decorations: (state) => decorationSet(state, key, className) },
-    });
-}
-
-const cursorBlockNames = new Set(["subpage", "horizontalRule"]);
-
-function cursorBlock(state: EditorState): DecorationSet {
-    const { selection } = state;
-    if (!(selection instanceof NodeSelection) || !cursorBlockNames.has(selection.node.type.name)) {
-        return DecorationSet.empty;
-    }
-    return DecorationSet.create(state.doc, [
-        Decoration.node(selection.from, selection.to, { class: "selected-block" }),
-    ]);
-}
-
-function hidePointer(editor: Editor): void {
-    const doc = editor.view.dom.ownerDocument;
-    const root = doc.documentElement;
-    if (root.classList.contains("hide-cursor")) {
-        return;
-    }
-    root.classList.add("hide-cursor");
-    doc.addEventListener("mousemove", () => root.classList.remove("hide-cursor"), { once: true, capture: true });
-}
-
-function handleCursorArrow(editor: Editor, event: KeyboardEvent): boolean {
-    if (event.isComposing || !event.key.startsWith("Arrow")) {
-        return false;
-    }
-    hidePointer(editor);
-    const { selection } = editor.state;
-    return (
-        event.key === "ArrowUp" &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        selection instanceof NodeSelection &&
-        cursorBlockNames.has(selection.node.type.name) &&
-        Selection.findFrom(selection.$from, -1) === null
-    );
-}
-
-const BlockSelection = Extension.create({
-    name: "blockSelection",
-    addProseMirrorPlugins() {
-        return [
-            blockPlugin(SELECTION_KEY, "selected-block"),
-            blockPlugin(DRAGGING_KEY, "dragging"),
-            new Plugin({
-                props: { decorations: cursorBlock, handleKeyDown: (_, event) => handleCursorArrow(this.editor, event) },
-            }),
-        ];
-    },
-});
-
-function blockEls(editor: Editor): HTMLElement[] {
+function blockElements(editor: Editor): HTMLElement[] {
     return selectionRows(editor.state.doc).map(({ pos }) => editor.view.nodeDOM(pos) as HTMLElement);
 }
 
@@ -178,17 +79,22 @@ function clearDragging(editor: Editor): void {
     }
 }
 
+function removeSelectedRows(tr: Transaction, indices: number[]): SelectionRow[] {
+    const rows = selectedRows(selectionRows(tr.doc), indices);
+    removeRows(
+        tr,
+        rows.map((row) => row.pos),
+    );
+    return rows;
+}
+
 function deleteSelected(editor: Editor): boolean {
     const indices = selectedIndices(editor);
     if (indices.length === 0) {
         return false;
     }
     editor.commands.command(({ tr, dispatch }) => {
-        const rows = selectedRows(selectionRows(tr.doc), indices);
-        removeRows(
-            tr,
-            rows.map((row) => row.pos),
-        );
+        const rows = removeSelectedRows(tr, indices);
         const anchor = tr.mapping.map(rows[0]!.pos);
         tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
         dispatch?.(tr);
@@ -222,7 +128,7 @@ function selectedDropIndex(editor: Editor, indices: number[], drop: SelectionDro
         return drop.slot;
     }
     const positions = new Set(rows.map((row) => row.pos));
-    const top = unitDescriptors(doc)
+    const top = blockDescriptors(doc)
         .map(({ pos }, index) => ({ pos, index }))
         .filter(({ pos }) => positions.has(pos))
         .map(({ index }) => index);
@@ -258,14 +164,12 @@ function moveSelected(editor: Editor, indices: number[], drop: SelectionDrop): n
 }
 
 export {
-    BlockSelection,
-    blockEls,
+    blockElements,
     clearCaret,
     clearDragging,
     clearSelection,
     deleteSelected,
     dragIndices,
-    hidePointer,
     markDragging,
     markSelected,
     moveSelected,

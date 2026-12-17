@@ -53,24 +53,26 @@ function watchAddressChanges(update: () => void): () => void {
     };
 }
 
+interface AddressTracking {
+    isTracking: boolean;
+    stopWatching: (() => void) | null;
+}
+
+async function startAddressTracking(tracking: AddressTracking, update: () => void): Promise<void> {
+    await ensureLoaded();
+    if (!tracking.isTracking) {
+        return;
+    }
+    tracking.stopWatching = watchAddressChanges(update);
+    update();
+}
+
 function trackAddress(update: () => void): () => void {
-    let isTracking = true;
-    let stopWatching: (() => void) | null = null;
-
-    const startWatching = async () => {
-        await ensureLoaded();
-        if (!isTracking) {
-            return;
-        }
-        stopWatching = watchAddressChanges(update);
-        update();
-    };
-
-    startWatching();
-
+    const tracking: AddressTracking = { isTracking: true, stopWatching: null };
+    startAddressTracking(tracking, update);
     return () => {
-        isTracking = false;
-        stopWatching?.();
+        tracking.isTracking = false;
+        tracking.stopWatching?.();
     };
 }
 

@@ -92,10 +92,10 @@ async function startServe(port = 4173): Promise<ServeResult> {
     };
 }
 
-async function cmdServe(flags: Flags): Promise<void> {
+async function serveCommand(flags: Flags): Promise<void> {
     const portRaw = flag(flags, "port") ?? "4173";
     const { url } = await startServe(Number(portRaw));
     out(`serving ${url} (pages from ${SANDBOX_PAGES})`);
 }
 
-export { cmdServe, startServe };
+export { serveCommand, startServe };

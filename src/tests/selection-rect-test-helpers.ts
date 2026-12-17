@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { BlockSelection } from "../components/editor/block-selection";
+import { BlockSelection } from "../components/editor/block-selection-plugin";
 import { Text } from "../components/blocks/text";
 import { Header } from "../components/blocks/header";
 import { ListItem } from "../components/blocks/list";
@@ -22,27 +22,18 @@ function docContent() {
     };
 }
 
+const starterKit = StarterKit.configure({
+    paragraph: false,
+    heading: false,
+    listItem: false,
+    horizontalRule: false,
+});
+const testExtensions = [starterKit, Text, Header, ListItem, Divider, Subpage, BlockSelection];
+
 function makeEditor(content: object = docContent()): Editor {
     const element = domDocument.createElement("div");
     domDocument.body.append(element);
-    return new Editor({
-        element,
-        extensions: [
-            StarterKit.configure({
-                paragraph: false,
-                heading: false,
-                listItem: false,
-                horizontalRule: false,
-            }),
-            Text,
-            Header,
-            ListItem,
-            Divider,
-            Subpage,
-            BlockSelection,
-        ],
-        content,
-    });
+    return new Editor({ element, extensions: testExtensions, content });
 }
 
 function rectFor(index: number): DOMRect {

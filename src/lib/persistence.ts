@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { PageEntry } from "./nav";
+import { isPageContent, isPageList } from "./page-checks";
 
 interface DraftMeta {
     manifest: PageEntry[];
@@ -103,11 +104,10 @@ function setBackend(backend: Backend | null): void {
 }
 
 function isDraftMeta(value: unknown): value is DraftMeta {
-    if (value === null || typeof value !== "object") {
+    if (value === null || typeof value !== "object" || !("manifest" in value)) {
         return false;
     }
-    const candidate = value as Partial<DraftMeta>;
-    return Array.isArray(candidate.manifest);
+    return isPageList(value.manifest);
 }
 
 async function loadDraftPageList(): Promise<DraftMeta | null> {
@@ -128,10 +128,10 @@ async function loadDraftContentEntry(key: string): Promise<[string, JSONContent]
     const value = await activeBackend()
         .get(key)
         .catch(() => null);
-    if (value === null || typeof value !== "object") {
+    if (!isPageContent(value)) {
         return null;
     }
-    return [key.slice(DOC_PREFIX.length), value as JSONContent];
+    return [key.slice(DOC_PREFIX.length), value];
 }
 
 async function loadDraftContents(): Promise<[string, JSONContent][]> {

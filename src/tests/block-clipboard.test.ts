@@ -69,13 +69,14 @@ test("pasting a copied page block as HTML preserves the block and its slug", () 
 
 test.each(["", ' data-subpage="/evil.example"'])("HTML paste keeps ordinary links inline (%s)", (attributes) => {
     const editor = makeEditor({ type: "doc", content: [{ type: "paragraph" }] });
+    const paragraph = {
+        type: "paragraph",
+        content: [{ type: "text", marks: [{ type: "link", attrs: { href: "/projects" } }] }],
+    };
     try {
         editor.view.pasteHTML(`<a href="/projects"${attributes}>Projects</a>`);
 
-        expect(editor.getJSON().content?.[0]).toMatchObject({
-            type: "paragraph",
-            content: [{ type: "text", marks: [{ type: "link", attrs: { href: "/projects" } }] }],
-        });
+        expect(editor.getJSON().content?.[0]).toMatchObject(paragraph);
     } finally {
         editor.destroy();
     }

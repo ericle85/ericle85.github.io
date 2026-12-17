@@ -91,7 +91,7 @@ async function collectCheckIssues(): Promise<string[]> {
     return [...entryIssues, ...orphanIssues, ...parentIssuesList];
 }
 
-async function cmdCheck(): Promise<void> {
+async function checkCommand(): Promise<void> {
     ensureSandbox();
     const issues = await collectCheckIssues();
     if (issues.length === 0) {
@@ -104,4 +104,4 @@ async function cmdCheck(): Promise<void> {
     process.exitCode = 1;
 }
 
-export { cmdCheck };
+export { checkCommand };

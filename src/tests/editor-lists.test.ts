@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import type { Editor } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { slashItems } from "../components/slash-menu/slash-menu-items";
 import {
@@ -16,6 +18,23 @@ import {
     typeListMarker,
 } from "./editor-test-helpers";
 import { makeEditor } from "./editor-test-setup";
+
+interface TextblockSearch {
+    text: string;
+    pos: number;
+}
+
+function noteTextblock(search: TextblockSearch, node: PMNode, pos: number): void {
+    if (node.isTextblock && node.textContent === search.text) {
+        search.pos = pos;
+    }
+}
+
+function textblockCaretPosition(editor: Editor, text: string): number {
+    const search: TextblockSearch = { text, pos: 0 };
+    editor.state.doc.descendants((node, pos) => noteTextblock(search, node, pos));
+    return search.pos + 2;
+}
 
 test("Enter on a page block inside a list item creates a new list item below it", () => {
     const list = bulletList([listItem([subpage("home")]), listItem([paraText("two")])]);
@@ -150,13 +169,7 @@ test("divider in the middle of a bullet list splits the list", () => {
         listItem([paraText("cherry")]),
     ]);
     const editor = makeEditor({ type: "doc", content: [list] });
-    let caret = 0;
-    editor.state.doc.descendants((node, pos) => {
-        if (node.isTextblock && node.textContent === "banana") {
-            caret = pos + 2;
-        }
-    });
-    editor.commands.setTextSelection(caret);
+    editor.commands.setTextSelection(textblockCaretPosition(editor, "banana"));
     slashItems("home")
         .find((item) => item.id === "divider")
         ?.action(editor);
@@ -175,13 +188,7 @@ test("divider in the middle of a bullet list splits the list", () => {
 test("divider in the middle of a numbered list splits the list", () => {
     const list = orderedList([orderedItem("one"), orderedItem("two"), orderedItem("three")]);
     const editor = makeEditor({ type: "doc", content: [list] });
-    let caret = 0;
-    editor.state.doc.descendants((node, pos) => {
-        if (node.isTextblock && node.textContent === "two") {
-            caret = pos + 2;
-        }
-    });
-    editor.commands.setTextSelection(caret);
+    editor.commands.setTextSelection(textblockCaretPosition(editor, "two"));
     slashItems("home")
         .find((item) => item.id === "divider")
         ?.action(editor);
@@ -261,9 +268,9 @@ test("text, bullet and numbered slash actions convert an empty paragraph in plac
         ["numberedList", "orderedList"],
     ] as const) {
         const editor = makeEditor();
-        slashItems("home")
-            .find((item) => item.id === id)
-            ?.action(editor);
+        const item = slashItems("home").find((entry) => entry.id === id);
+
+        item?.action(editor);
         const content = docJson(editor).content ?? [];
 
         expect(content[0]?.type).toBe(expected);

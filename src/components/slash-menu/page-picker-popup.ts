@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
+import { createMenuPopup, renderMenu } from "./menu-popup";
 import { activeViews, type PageChoice, type PickerState } from "./page-picker-core";
-import { createMenuPopup, footerElement, menuItemButton } from "./menu-popup";
 
 interface PickerPopup {
     sync: (state: PickerState, choices: PageChoice[] | false) => void;
@@ -9,7 +9,7 @@ interface PickerPopup {
     choose: () => void;
 }
 
-interface PopupContext {
+interface PickerMenu {
     editor: Editor;
     popup: HTMLDivElement | null;
     choices: PageChoice[];
@@ -32,101 +32,101 @@ function positionPopup(view: EditorView, popup: HTMLDivElement): void {
     }
 }
 
-function closePopup(ctx: PopupContext): void {
-    if (!ctx.popup) {
+function closePopup(menu: PickerMenu): void {
+    if (!menu.popup) {
         return;
     }
-    ctx.popup.remove();
-    ctx.popup = null;
-    document.removeEventListener("mousedown", ctx.onOutside, true);
-    activeViews.delete(ctx.editor.view);
+    menu.popup.remove();
+    menu.popup = null;
+    document.removeEventListener("mousedown", menu.onOutside, true);
+    activeViews.delete(menu.editor.view);
 }
 
-function renderPopup(ctx: PopupContext): void {
-    if (!ctx.popup) {
+function renderPopup(menu: PickerMenu): void {
+    if (!menu.popup) {
         return;
     }
-    ctx.popup.innerHTML = "";
-    for (let index = 0; index < ctx.choices.length; index += 1) {
-        const choice = ctx.choices[index]!;
-        ctx.popup.append(
-            menuItemButton({
-                title: choice.title,
-                active: index === ctx.activeIndex,
-                onClick: () => ctx.onChoose(choice),
-            }),
-        );
+    renderMenu({ popup: menu.popup, entries: menu.choices, activeIndex: menu.activeIndex, onSelect: menu.onChoose });
+    positionPopup(menu.editor.view, menu.popup);
+}
+
+function openPopup(menu: PickerMenu): void {
+    menu.popup = createMenuPopup();
+    document.body.append(menu.popup);
+    document.addEventListener("mousedown", menu.onOutside, true);
+    activeViews.add(menu.editor.view);
+}
+
+function choiceDiffers(choice: PageChoice, existing: PageChoice | undefined): boolean {
+    if (!existing) {
+        return true;
     }
-    ctx.popup.append(footerElement());
-    positionPopup(ctx.editor.view, ctx.popup);
+    return choice.slug !== existing.slug || choice.title !== existing.title;
 }
 
-function openPopup(ctx: PopupContext): void {
-    ctx.popup = createMenuPopup();
-    document.body.append(ctx.popup);
-    document.addEventListener("mousedown", ctx.onOutside, true);
-    activeViews.add(ctx.editor.view);
+function sameChoices(left: PageChoice[], right: PageChoice[]): boolean {
+    return left.length === right.length && !left.some((choice, index) => choiceDiffers(choice, right[index]));
 }
 
-function syncPopup(ctx: PopupContext, state: PickerState, choices: PageChoice[] | false): void {
+function syncPopup(menu: PickerMenu, state: PickerState, choices: PageChoice[] | false): void {
     if (!choices) {
-        closePopup(ctx);
-        ctx.lastQuery = "";
-        ctx.activeIndex = 0;
+        closePopup(menu);
+        menu.lastQuery = "";
+        menu.activeIndex = 0;
         return;
     }
-    const queryChanged = state.query !== ctx.lastQuery;
-    const choicesChanged =
-        choices.length !== ctx.choices.length ||
-        choices.some(
-            (choice, index) => choice.slug !== ctx.choices[index]?.slug || choice.title !== ctx.choices[index]?.title,
-        );
-    ctx.lastQuery = state.query;
-    ctx.choices = choices;
-    ctx.activeIndex = Math.min(ctx.activeIndex, Math.max(0, choices.length - 1));
+    const queryChanged = state.query !== menu.lastQuery;
+    const choicesChanged = !sameChoices(menu.choices, choices);
+    menu.lastQuery = state.query;
+    menu.choices = choices;
+    menu.activeIndex = Math.min(menu.activeIndex, Math.max(0, choices.length - 1));
     if (queryChanged) {
-        ctx.activeIndex = 0;
+        menu.activeIndex = 0;
     }
-    const wasOpen = ctx.popup !== null;
+    const wasOpen = menu.popup !== null;
     if (!wasOpen) {
-        openPopup(ctx);
+        openPopup(menu);
     }
     if (!wasOpen || queryChanged || choicesChanged) {
-        renderPopup(ctx);
+        renderPopup(menu);
     }
 }
 
-function movePopup(ctx: PopupContext, delta: number): void {
-    if (ctx.choices.length === 0) {
+function movePopup(menu: PickerMenu, delta: number): void {
+    if (menu.choices.length === 0) {
         return;
     }
-    ctx.activeIndex = (ctx.activeIndex + delta + ctx.choices.length) % ctx.choices.length;
-    renderPopup(ctx);
+    menu.activeIndex = (menu.activeIndex + delta + menu.choices.length) % menu.choices.length;
+    renderPopup(menu);
+}
+
+function chooseActive(menu: PickerMenu): void {
+    const choice = menu.choices[menu.activeIndex];
+    if (choice) {
+        menu.onChoose(choice);
+    }
+}
+
+function handleOutsideClick(menu: PickerMenu, event: MouseEvent, close: () => void): void {
+    if (menu.popup && !menu.popup.contains(event.target as Node)) {
+        close();
+    }
 }
 
 function createPickerPopup(editor: Editor, onChoose: (choice: PageChoice) => void, close: () => void): PickerPopup {
-    const ctx: PopupContext = {
+    const menu: PickerMenu = {
         editor,
         popup: null,
         choices: [],
         activeIndex: 0,
         lastQuery: "",
         onChoose,
-        onOutside: (event) => {
-            if (ctx.popup && !ctx.popup.contains(event.target as Node)) {
-                close();
-            }
-        },
+        onOutside: (event) => handleOutsideClick(menu, event, close),
     };
     return {
-        sync: (state, choices) => syncPopup(ctx, state, choices),
-        move: (delta) => movePopup(ctx, delta),
-        choose: () => {
-            const choice = ctx.choices[ctx.activeIndex];
-            if (choice) {
-                onChoose(choice);
-            }
-        },
+        sync: (state, choices) => syncPopup(menu, state, choices),
+        move: (delta) => movePopup(menu, delta),
+        choose: () => chooseActive(menu),
     };
 }
 

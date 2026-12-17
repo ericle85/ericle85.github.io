@@ -30,7 +30,7 @@ interface FrameFailure {
     error: unknown;
 }
 
-interface CdpCtx {
+interface CdpContext {
     ws: WebSocket;
     dispose: () => Promise<void>;
     nextId: number;
@@ -58,14 +58,14 @@ interface Point {
     modifiers?: number;
 }
 
-function disconnectPending(ctx: CdpCtx): void {
-    for (const entry of ctx.pending.values()) {
+function disconnectPending(context: CdpContext): void {
+    for (const entry of context.pending.values()) {
         entry.reject(new Error("browser websocket disconnected"));
     }
 }
 
-function parseMessage(raw: string): CdpMessage {
-    const message = JSON.parse(raw) as CdpMessage;
+function parseMessage(rawMessage: string): CdpMessage {
+    const message = JSON.parse(rawMessage) as CdpMessage;
     const { id: rawId, method: rawMethod } = message;
     let id: number | null = null;
     if (typeof rawId === "number") {
@@ -92,30 +92,34 @@ function request(
     return { method, params, timeoutMs };
 }
 
-function sendCommand(ctx: CdpCtx, req: CdpRequest): Promise<Record<string, unknown>> {
-    if (ctx.ws.readyState !== WebSocket.OPEN) {
+function sendCommand(context: CdpContext, command: CdpRequest): Promise<Record<string, unknown>> {
+    if (context.ws.readyState !== WebSocket.OPEN) {
         throw new Error("browser websocket disconnected");
     }
-    ctx.nextId += 1;
-    const id = ctx.nextId;
+    context.nextId += 1;
+    const id = context.nextId;
     const ticket = Promise.withResolvers<Record<string, unknown>>();
-    ctx.pending.set(id, {
+    context.pending.set(id, {
         resolve: (value: unknown) => ticket.resolve((value ?? {}) as Record<string, unknown>),
         reject: ticket.reject,
     });
     const timer = setTimeout(() => {
-        ctx.pending.delete(id);
-        ctx.timers.delete(id);
-        ticket.reject(new Error(`browser command timed out: ${req.method}`));
-    }, req.timeoutMs);
-    ctx.timers.set(id, timer);
-    ctx.ws.send(JSON.stringify({ id, method: req.method, params: req.params }));
+        context.pending.delete(id);
+        context.timers.delete(id);
+        ticket.reject(new Error(`browser command timed out: ${command.method}`));
+    }, command.timeoutMs);
+    context.timers.set(id, timer);
+    context.ws.send(JSON.stringify({ id, method: command.method, params: command.params }));
     return ticket.promise;
 }
 
-async function evalJs(ctx: CdpCtx, expression: string, timeoutMs: number = COMMAND_TIMEOUT_MS): Promise<unknown> {
+async function evalJs(
+    context: CdpContext,
+    expression: string,
+    timeoutMs: number = COMMAND_TIMEOUT_MS,
+): Promise<unknown> {
     const result = await sendCommand(
-        ctx,
+        context,
         request("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, timeoutMs),
     );
     const details = result.exceptionDetails as ExceptionDetails | null;
@@ -142,60 +146,60 @@ function mouseParams(type: MouseType, point: Point): Record<string, unknown> {
     return params;
 }
 
-async function mouseCommand(ctx: CdpCtx, type: MouseType, point: Point): Promise<void> {
-    await sendCommand(ctx, request("Input.dispatchMouseEvent", mouseParams(type, point)));
+async function mouseCommand(context: CdpContext, type: MouseType, point: Point): Promise<void> {
+    await sendCommand(context, request("Input.dispatchMouseEvent", mouseParams(type, point)));
 }
 
-async function deliverFrame(ctx: CdpCtx, entry: FrameEntry): Promise<void> {
-    if (ctx.frameFailure || !ctx.onFrame) {
+async function deliverFrame(context: CdpContext, entry: FrameEntry): Promise<void> {
+    if (context.frameFailure || !context.onFrame) {
         return;
     }
-    await ctx.onFrame(Buffer.from(String(entry.params.data), "base64"), entry.at);
+    await context.onFrame(Buffer.from(String(entry.params.data), "base64"), entry.at);
 }
 
-async function processFrame(ctx: CdpCtx, entry: FrameEntry): Promise<void> {
+async function processFrame(context: CdpContext, entry: FrameEntry): Promise<void> {
     try {
-        await sendCommand(ctx, request("Page.screencastFrameAck", { sessionId: entry.params.sessionId }));
-        await deliverFrame(ctx, entry);
+        await sendCommand(context, request("Page.screencastFrameAck", { sessionId: entry.params.sessionId }));
+        await deliverFrame(context, entry);
     } catch (error) {
-        ctx.frameFailure ??= { error };
+        context.frameFailure ??= { error };
     }
 }
 
-async function runDrain(ctx: CdpCtx): Promise<void> {
-    const entry = ctx.frames.shift() ?? null;
+async function runDrain(context: CdpContext): Promise<void> {
+    const entry = context.frames.shift() ?? null;
     if (!entry) {
-        ctx.draining = false;
+        context.draining = false;
         return;
     }
-    await processFrame(ctx, entry);
-    await runDrain(ctx);
+    await processFrame(context, entry);
+    await runDrain(context);
 }
 
-function enqueueFrame(ctx: CdpCtx, entry: FrameEntry): void {
-    ctx.frames.push(entry);
-    if (ctx.draining) {
+function enqueueFrame(context: CdpContext, entry: FrameEntry): void {
+    context.frames.push(entry);
+    if (context.draining) {
         return;
     }
-    ctx.draining = true;
-    ctx.drain = runDrain(ctx);
+    context.draining = true;
+    context.drain = runDrain(context);
 }
 
-function settle(ctx: CdpCtx, id: number): void {
-    ctx.pending.delete(id);
-    const timer = ctx.timers.get(id) ?? null;
+function settle(context: CdpContext, id: number): void {
+    context.pending.delete(id);
+    const timer = context.timers.get(id) ?? null;
     if (timer) {
         clearTimeout(timer);
     }
-    ctx.timers.delete(id);
+    context.timers.delete(id);
 }
 
-function handleReply(ctx: CdpCtx, id: number, message: CdpMessage): void {
-    const entry = ctx.pending.get(id) ?? null;
+function handleReply(context: CdpContext, id: number, message: CdpMessage): void {
+    const entry = context.pending.get(id) ?? null;
     if (!entry) {
         return;
     }
-    settle(ctx, id);
+    settle(context, id);
     if (message.error) {
         entry.reject(new Error(message.error.message));
         return;
@@ -203,23 +207,23 @@ function handleReply(ctx: CdpCtx, id: number, message: CdpMessage): void {
     entry.resolve(message.result ?? {});
 }
 
-function handleEventMessage(ctx: CdpCtx, message: CdpMessage): void {
-    if (message.method === "Page.screencastFrame" && ctx.onFrame) {
-        enqueueFrame(ctx, { params: message.params ?? {}, at: Date.now() });
+function handleEventMessage(context: CdpContext, message: CdpMessage): void {
+    if (message.method === "Page.screencastFrame" && context.onFrame) {
+        enqueueFrame(context, { params: message.params ?? {}, at: Date.now() });
     }
 }
 
-function handleSocketMessage(ctx: CdpCtx, raw: string): void {
-    const message = parseMessage(raw);
+function handleSocketMessage(context: CdpContext, rawMessage: string): void {
+    const message = parseMessage(rawMessage);
     if (message.id === null) {
-        handleEventMessage(ctx, message);
+        handleEventMessage(context, message);
         return;
     }
-    handleReply(ctx, message.id, message);
+    handleReply(context, message.id, message);
 }
 
-function createCdp(ws: WebSocket, dispose: () => Promise<void>): CdpCtx {
-    const ctx: CdpCtx = {
+function createCdp(ws: WebSocket, dispose: () => Promise<void>): CdpContext {
+    const context: CdpContext = {
         ws,
         dispose,
         nextId: 0,
@@ -232,15 +236,15 @@ function createCdp(ws: WebSocket, dispose: () => Promise<void>): CdpCtx {
         frameFailure: null,
     };
     ws.onclose = () => {
-        disconnectPending(ctx);
+        disconnectPending(context);
     };
     ws.onerror = () => {
-        disconnectPending(ctx);
+        disconnectPending(context);
     };
     ws.onmessage = (event) => {
-        handleSocketMessage(ctx, String(event.data));
+        handleSocketMessage(context, String(event.data));
     };
-    return ctx;
+    return context;
 }
 
 export {
@@ -251,7 +255,7 @@ export {
     mouseCommand,
     request,
     sendCommand,
-    type CdpCtx,
+    type CdpContext,
     type FrameHandler,
     type MouseType,
     type Point,

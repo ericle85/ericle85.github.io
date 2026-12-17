@@ -1,3 +1,13 @@
+interface MenuEntry {
+    title: string;
+    hint?: string | null;
+}
+
+interface MenuItemOptions extends MenuEntry {
+    active: boolean;
+    onClick: () => void;
+}
+
 function createMenuPopup(): HTMLDivElement {
     const popup = document.createElement("div");
     popup.className = "slash-menu";
@@ -10,13 +20,6 @@ function itemClassName(active: boolean): string {
         return "slash-item active";
     }
     return "slash-item";
-}
-
-interface MenuItemOptions {
-    title: string;
-    hint?: string | null;
-    active: boolean;
-    onClick: () => void;
 }
 
 function menuItemButton(options: MenuItemOptions): HTMLButtonElement {
@@ -49,5 +52,39 @@ function footerElement(): HTMLDivElement {
     return footer;
 }
 
-export { createMenuPopup, footerElement, menuItemButton };
-export type { MenuItemOptions };
+interface RenderMenuOptions<Entry extends MenuEntry> {
+    popup: HTMLDivElement;
+    entries: Entry[];
+    activeIndex: number;
+    onSelect: (entry: Entry) => void;
+}
+
+function menuButtonFor<Entry extends MenuEntry>(
+    options: RenderMenuOptions<Entry>,
+    entry: Entry,
+    index: number,
+): HTMLButtonElement {
+    return menuItemButton({
+        title: entry.title,
+        hint: entry.hint,
+        active: index === options.activeIndex,
+        onClick: () => options.onSelect(entry),
+    });
+}
+
+function renderMenu<Entry extends MenuEntry>(options: RenderMenuOptions<Entry>): void {
+    const { popup, entries } = options;
+    popup.innerHTML = "";
+    const buttons = entries.map((entry, index) => menuButtonFor(options, entry, index));
+    popup.append(...buttons, footerElement());
+}
+
+function cycleIndex(index: number, delta: number, length: number): number {
+    if (length === 0) {
+        return 0;
+    }
+    return (index + delta + length) % length;
+}
+
+export { createMenuPopup, cycleIndex, footerElement, menuItemButton, renderMenu };
+export type { MenuEntry, RenderMenuOptions };

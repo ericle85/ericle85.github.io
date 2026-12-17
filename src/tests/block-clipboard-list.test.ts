@@ -54,7 +54,11 @@ function json(editor: ReturnType<typeof makeEditor>): JsonNode {
     return editor.getJSON() as unknown as JsonNode;
 }
 
-function textblockEnd(node: { isTextblock: boolean; textContent: string; content: { size: number } }, pos: number, text: string): number {
+function textblockEnd(
+    node: { isTextblock: boolean; textContent: string; content: { size: number } },
+    pos: number,
+    text: string,
+): number {
     if (node.isTextblock && node.textContent === text) {
         return pos + 1 + node.content.size;
     }
@@ -130,11 +134,10 @@ test.each([
         pasteBlocks(target, copyBlocks(source, [0, 1]), at);
         keydown(target, "Enter");
 
-        expect(
-            json(target)
-                .content?.[0]?.content?.slice(-3)
-                .map((item) => item.content?.[0]?.type),
-        ).toEqual(["paragraph", "subpage", "paragraph"]);
+        const lastItems = json(target).content?.[0]?.content?.slice(-3) ?? [];
+        const types = lastItems.map((item) => item.content?.[0]?.type);
+
+        expect(types).toEqual(["paragraph", "subpage", "paragraph"]);
         expect(target.state.selection.$from.node(-2).type.name).toBe(type);
     } finally {
         target.destroy();
@@ -166,11 +169,11 @@ test("pasting a divider into a list item splits the list around it", () => {
 
     pasteBlocks(target, data, endOfText(target, "Target"));
 
-    expect(json(target).content?.slice(0, 3).map((node) => node.type)).toEqual([
-        "bulletList",
-        "horizontalRule",
-        "bulletList",
-    ]);
+    const types = json(target)
+        .content?.slice(0, 3)
+        .map((node) => node.type);
+
+    expect(types).toEqual(["bulletList", "horizontalRule", "bulletList"]);
     expect(json(target).content?.[0]?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe("Target");
     expect(json(target).content?.[2]?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe("Second");
 
@@ -200,11 +203,11 @@ test("pasting multiple blocks into a list splits it and merges matching lists", 
 
     pasteBlocks(target, data, endOfText(target, "Target"));
 
-    expect(json(target).content?.slice(0, 3).map((node) => node.type)).toEqual([
-        "bulletList",
-        "horizontalRule",
-        "bulletList",
-    ]);
+    const types = json(target)
+        .content?.slice(0, 3)
+        .map((node) => node.type);
+
+    expect(types).toEqual(["bulletList", "horizontalRule", "bulletList"]);
     expect(json(target).content?.[0]?.content?.map((item) => item.content?.[0]?.content?.[0]?.text)).toEqual([
         "Target",
         "Alpha",

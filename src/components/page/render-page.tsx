@@ -13,19 +13,11 @@ interface RenderPageProps {
 }
 
 function renderPage({ pageId, content, isEditing = false, editor, onContentChange }: RenderPageProps): ReactElement {
-    return (
-        <div className="page-content">
-            <PageTitleDisplay title={getTitle(pageId)} pageId={pageId} isEditing={isEditing} editor={editor} />
-            <PageEditor
-                key={pageId}
-                pageId={pageId}
-                content={content}
-                editable={isEditing}
-                editor={editor}
-                onContentChange={onContentChange}
-            />
-        </div>
-    );
+    const titleProps = { title: getTitle(pageId), pageId, isEditing, editor };
+    const editorProps = { pageId, content, editable: isEditing, editor, onContentChange };
+    const children = [<PageTitleDisplay key="title" {...titleProps} />, <PageEditor key="editor" {...editorProps} />];
+
+    return <div className="page-content">{children}</div>;
 }
 
 export { renderPage };

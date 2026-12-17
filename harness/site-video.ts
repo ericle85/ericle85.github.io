@@ -123,7 +123,7 @@ async function performRun(plan: RunPlan): Promise<void> {
     }
 }
 
-async function cmdRun(url: string, steps: string[], video: string | null): Promise<void> {
+async function runCommand(url: string, steps: string[], video: string | null): Promise<void> {
     if (!url) {
         throw new Error("run needs a url");
     }
@@ -131,4 +131,4 @@ async function cmdRun(url: string, steps: string[], video: string | null): Promi
     await performRun({ browser, url, steps, video });
 }
 
-export { cmdRun, encodeVideo };
+export { runCommand, encodeVideo };

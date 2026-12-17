@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { combineDisposers, listen, listenCapture } from "../../lib/dom";
 import { navigate } from "../../lib/router";
 
 function handleSubpageClick(event: MouseEvent) {
@@ -27,15 +28,15 @@ function handleSubpageMousedown(event: MouseEvent): void {
     }
 }
 
+function registerSubpageLinkListeners(): () => void {
+    return combineDisposers(
+        listen<MouseEvent>(document, "click", handleSubpageClick),
+        listenCapture<MouseEvent>(document, "mousedown", handleSubpageMousedown),
+    );
+}
+
 function useSubpageLinks(): void {
-    useEffect(() => {
-        document.addEventListener("click", handleSubpageClick);
-        document.addEventListener("mousedown", handleSubpageMousedown, true);
-        return () => {
-            document.removeEventListener("click", handleSubpageClick);
-            document.removeEventListener("mousedown", handleSubpageMousedown, true);
-        };
-    }, []);
+    useEffect(registerSubpageLinkListeners, []);
 }
 
 export { useSubpageLinks, handleSubpageMousedown };

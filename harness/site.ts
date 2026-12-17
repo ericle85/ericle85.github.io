@@ -1,10 +1,18 @@
 #!/usr/bin/env bun
 import { argv } from "bun";
-import { cmdBlockAdd } from "./site-blocks";
-import { cmdCheck } from "./site-check";
-import { cmdDoc, cmdList, cmdNew, cmdRender, cmdReset, cmdRm, cmdTitle } from "./site-content";
-import { cmdServe } from "./site-serve";
-import { cmdRun } from "./site-video";
+import { blockAddCommand } from "./site-blocks";
+import { checkCommand } from "./site-check";
+import {
+    docCommand,
+    listCommand,
+    newPageCommand,
+    renderCommand,
+    resetCommand,
+    removePageCommand,
+    titleCommand,
+} from "./site-content";
+import { serveCommand } from "./site-serve";
+import { runCommand } from "./site-video";
 import { err, errorMessage, flag, out, parseArgs, type ParsedArgs } from "./site-common";
 
 type Command = (args: ParsedArgs) => Promise<void>;
@@ -43,21 +51,21 @@ async function runBlock(args: ParsedArgs): Promise<void> {
     if (action !== "add") {
         throw new Error(`unknown block action: ${action ?? ""} (only "add")`);
     }
-    await cmdBlockAdd({ slug: slug ?? "", kind: kind ?? "", target: target ?? "", flags: args.flags });
+    await blockAddCommand({ slug: slug ?? "", kind: kind ?? "", target: target ?? "", flags: args.flags });
 }
 
 const commands: Record<string, Command> = {
-    list: () => cmdList(),
-    new: (args) => cmdNew(args.positional[0] ?? "", args.flags),
-    rm: (args) => cmdRm(args.positional[0] ?? ""),
-    title: (args) => cmdTitle(args.positional[0] ?? "", args.positional.slice(1).join(" ")),
-    doc: (args) => cmdDoc(args.positional[0] ?? ""),
+    list: () => listCommand(),
+    new: (args) => newPageCommand(args.positional[0] ?? "", args.flags),
+    rm: (args) => removePageCommand(args.positional[0] ?? ""),
+    title: (args) => titleCommand(args.positional[0] ?? "", args.positional.slice(1).join(" ")),
+    doc: (args) => docCommand(args.positional[0] ?? ""),
     block: runBlock,
-    render: (args) => cmdRender(args.positional[0] ?? null, args.flags),
-    check: () => cmdCheck(),
-    reset: () => cmdReset(),
-    serve: (args) => cmdServe(args.flags),
-    run: (args) => cmdRun(args.positional[0] ?? "", args.positional.slice(1), flag(args.flags, "video")),
+    render: (args) => renderCommand(args.positional[0] ?? null, args.flags),
+    check: () => checkCommand(),
+    reset: () => resetCommand(),
+    serve: (args) => serveCommand(args.flags),
+    run: (args) => runCommand(args.positional[0] ?? "", args.positional.slice(1), flag(args.flags, "video")),
 };
 
 async function dispatch(): Promise<void> {

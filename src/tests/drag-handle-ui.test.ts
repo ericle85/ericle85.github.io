@@ -162,18 +162,16 @@ test("drag ghost lifts the block pixel-identically and keeps the grab offset", (
 
 test("drag handle centers on short blocks like the divider instead of the line height", () => {
     const editor = makeDragEditor(docOf(paraText("a"), { type: "horizontalRule" }));
+    const rects = [
+        { top: 0, bottom: 40 },
+        { top: 100, bottom: 101 },
+    ];
     let cleanup: (() => void) | null = null;
     try {
         cleanup = registerDragHandle(editor);
         const handle = domDocument.querySelector<HTMLButtonElement>(".drag-handle");
         setRectBox(editor.view.dom, { top: 0, bottom: 1000 });
-        applyRects(
-            [...editor.view.dom.children],
-            [
-                { top: 0, bottom: 40 },
-                { top: 100, bottom: 101 },
-            ],
-        );
+        applyRects([...editor.view.dom.children], rects);
 
         mouse(editor.view.dom, "mousemove", 100);
 

@@ -6,13 +6,11 @@ import { domDocument, installDomGlobals } from "./editor-test-setup";
 beforeEach(installDomGlobals);
 
 test("a page block is selected when the rectangle covers only its empty space", () => {
-    const editor = makeEditor({
-        type: "doc",
-        content: [
-            { type: "paragraph", content: [{ type: "text", text: "a" }] },
-            { type: "subpage", attrs: { slug: "s" } },
-        ],
-    });
+    const content = [
+        { type: "paragraph", content: [{ type: "text", text: "a" }] },
+        { type: "subpage", attrs: { slug: "s" } },
+    ];
+    const editor = makeEditor({ type: "doc", content });
     fakeRects(editor);
     const anchor = editor.view.dom.children[1] as HTMLElement;
     anchor.getBoundingClientRect = () => ({ left: 0, right: 20, top: 20, bottom: 40 }) as DOMRect;
@@ -29,14 +27,12 @@ test("a page block is selected when the rectangle covers only its empty space", 
 });
 
 test("the cursor highlights the divider it lands on and drops it when leaving", () => {
-    const editor = makeEditor({
-        type: "doc",
-        content: [
-            { type: "paragraph", content: [{ type: "text", text: "a" }] },
-            { type: "horizontalRule" },
-            { type: "paragraph", content: [{ type: "text", text: "b" }] },
-        ],
-    });
+    const content = [
+        { type: "paragraph", content: [{ type: "text", text: "a" }] },
+        { type: "horizontalRule" },
+        { type: "paragraph", content: [{ type: "text", text: "b" }] },
+    ];
+    const editor = makeEditor({ type: "doc", content });
     const divider = editor.view.dom.children[1] as HTMLElement;
     const dividerPos = editor.state.doc.child(0).nodeSize;
 
@@ -52,14 +48,12 @@ test("the cursor highlights the divider it lands on and drops it when leaving", 
 });
 
 test("the cursor highlights the page block it lands on and drops it when leaving", () => {
-    const editor = makeEditor({
-        type: "doc",
-        content: [
-            { type: "paragraph", content: [{ type: "text", text: "a" }] },
-            { type: "subpage", attrs: { slug: "s" } },
-            { type: "paragraph", content: [{ type: "text", text: "b" }] },
-        ],
-    });
+    const content = [
+        { type: "paragraph", content: [{ type: "text", text: "a" }] },
+        { type: "subpage", attrs: { slug: "s" } },
+        { type: "paragraph", content: [{ type: "text", text: "b" }] },
+    ];
+    const editor = makeEditor({ type: "doc", content });
     const anchor = editor.view.dom.children[1] as HTMLElement;
     const pageBlockPos = editor.state.doc.child(0).nodeSize;
 

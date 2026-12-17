@@ -11,11 +11,8 @@ function editLabels(isEditing: boolean): { label: string; aria: string } {
 
 function EditButton({ isEditing, onToggle }: { isEditing: boolean; onToggle: () => void }): ReactElement {
     const { label, aria } = editLabels(isEditing);
-    return (
-        <button className="edit-btn" type="button" onClick={onToggle} aria-label={aria}>
-            {label}
-        </button>
-    );
+    const buttonProps = { className: "edit-btn", type: "button" as const, onClick: onToggle, "aria-label": aria };
+    return <button {...buttonProps}>{label}</button>;
 }
 
 async function restoreAll(): Promise<void> {
@@ -24,11 +21,13 @@ async function restoreAll(): Promise<void> {
 }
 
 function RestoreButton(): ReactElement {
-    return (
-        <button className="restore-btn" type="button" onClick={restoreAll} aria-label="restore all pages">
-            Restore all pages
-        </button>
-    );
+    const buttonProps = {
+        className: "restore-btn",
+        type: "button" as const,
+        onClick: restoreAll,
+        "aria-label": "restore all pages",
+    };
+    return <button {...buttonProps}>Restore all pages</button>;
 }
 
 function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
@@ -37,14 +36,11 @@ function notFoundNavigate(event: ReactMouseEvent<HTMLAnchorElement>) {
 }
 
 function NotFound(): ReactElement {
-    return (
-        <p>
-            Page not found.{" "}
-            <a href="/" onClick={notFoundNavigate}>
-                Back home
-            </a>
-        </p>
-    );
+    const linkProps = { href: "/", onClick: notFoundNavigate };
+    const homeLink = <a {...linkProps}>Back home</a>;
+    const content = ["Page not found. ", homeLink];
+
+    return <p>{content}</p>;
 }
 
 export { EditButton, RestoreButton, NotFound };

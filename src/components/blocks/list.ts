@@ -1,4 +1,4 @@
-import type { Editor } from "@tiptap/core";
+import type { Command, Editor } from "@tiptap/core";
 import { ListItem as TiptapListItem } from "@tiptap/extension-list";
 import type { Node } from "@tiptap/pm/model";
 import {
@@ -21,17 +21,26 @@ function emptyListItem(node: Node): boolean {
     return node.type.name === "listItem" && node.childCount === 0;
 }
 
-function emptyListPrune(state: EditorState): Transaction | null {
+function emptyList(node: Node): boolean {
+    if (!isListType(node.type.name)) {
+        return false;
+    }
+    return node.childCount === 0 || [...node.children].every(emptyListItem);
+}
+
+function noteEmptyRange(ranges: [number, number][], node: Node, pos: number): void {
+    if (emptyList(node) || emptyListItem(node)) {
+        ranges.push([pos, node.nodeSize]);
+    }
+}
+
+function pruneEmptyLists(state: EditorState): Transaction | null {
     const { doc, tr } = state;
-    const empties: [number, number][] = [];
+    const ranges: [number, number][] = [];
     doc.descendants((node, pos) => {
-        const emptyList =
-            isListType(node.type.name) && (node.childCount === 0 || [...node.children].every(emptyListItem));
-        if (emptyList || emptyListItem(node)) {
-            empties.push([pos, node.nodeSize]);
-        }
+        noteEmptyRange(ranges, node, pos);
     });
-    for (const [pos, size] of empties.sort((a, b) => b[0] - a[0])) {
+    for (const [pos, size] of ranges.sort((a, b) => b[0] - a[0])) {
         tr.delete(pos, pos + size);
     }
     if (!tr.docChanged) {
@@ -83,18 +92,21 @@ function listBackspace(editor: Editor): boolean {
     return editor.commands.liftListItem("listItem");
 }
 
+function insertChildCommand(pos: number, parent: Node, child: Node): Command {
+    return ({ tr, dispatch }) => {
+        tr.insert(pos, parent.type.create(null, [child]));
+        tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)));
+        dispatch?.(tr);
+        return true;
+    };
+}
+
 function listEnter(editor: Editor): boolean {
     const { state } = editor;
     const { $from } = state.selection;
     if (state.selection instanceof NodeSelection && $from.parent.type.name === "listItem") {
-        const item = $from.parent;
-        return editor.commands.command(({ tr, dispatch }) => {
-            const pos = $from.after();
-            tr.insert(pos, item.type.create(null, [state.schema.nodes.paragraph!.create()]));
-            tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)));
-            dispatch?.(tr);
-            return true;
-        });
+        const paragraph = state.schema.nodes.paragraph!.create();
+        return editor.commands.command(insertChildCommand($from.after(), $from.parent, paragraph));
     }
     const childBlock =
         $from.depth >= 2 &&
@@ -118,13 +130,7 @@ function listEnter(editor: Editor): boolean {
     ) {
         return false;
     }
-    return editor.commands.command(({ tr, dispatch }) => {
-        const pos = $from.after();
-        tr.insert(pos, item.type.create(null, [$from.parent.type.create()]));
-        tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)));
-        dispatch?.(tr);
-        return true;
-    });
+    return editor.commands.command(insertChildCommand($from.after(), item, $from.parent.type.create()));
 }
 
 function listShortcuts(editor: Editor): Record<string, () => boolean> {
@@ -136,18 +142,20 @@ function listShortcuts(editor: Editor): Record<string, () => boolean> {
     };
 }
 
+function emptyListPlugin(): Plugin {
+    return new Plugin({
+        key: new PluginKey("emptyListPrune"),
+        appendTransaction: (_transactions, _oldState, newState) => pruneEmptyLists(newState),
+    });
+}
+
 const ListItem = TiptapListItem.extend({
     content: "paragraph? block*",
     addKeyboardShortcuts() {
         return listShortcuts(this.editor);
     },
     addProseMirrorPlugins() {
-        return [
-            new Plugin({
-                key: new PluginKey("emptyListPrune"),
-                appendTransaction: (_trs, _oldState, newState) => emptyListPrune(newState),
-            }),
-        ];
+        return [emptyListPlugin()];
     },
 });
 

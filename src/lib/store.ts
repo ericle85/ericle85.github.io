@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { useSyncExternalStore } from "react";
 import type { PageEntry } from "./nav";
 import { loadDraftContents, loadDraftPageList } from "./persistence";
+import { isPageContent, isPageList } from "./page-checks";
 import { scheduleContentSave, schedulePageListSave } from "./draft-cache";
 import { replaceMatchingEntry, titleToPath } from "./page-paths";
 
@@ -140,7 +141,11 @@ async function fetchPageList(): Promise<PageEntry[]> {
     if (response === null || !response.ok) {
         return [];
     }
-    return (await response.json().catch(() => null)) ?? [];
+    const data: unknown = await response.json().catch(() => null);
+    if (!isPageList(data)) {
+        return [];
+    }
+    return data;
 }
 
 async function loadSiteData(): Promise<void> {
@@ -164,7 +169,11 @@ async function fetchContent(pageId: string): Promise<JSONContent | null> {
     if (response === null || !response.ok) {
         return null;
     }
-    return await response.json().catch(() => null);
+    const data: unknown = await response.json().catch(() => null);
+    if (!isPageContent(data)) {
+        return null;
+    }
+    return data;
 }
 
 async function loadContent(pageId: string): Promise<JSONContent | null> {

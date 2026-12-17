@@ -52,18 +52,29 @@ function ghostDecoration(target: GhostTarget, pickerPos: number): Decoration | n
     return Decoration.node(pos, pos + node.nodeSize, { "data-ghost": ghost });
 }
 
+interface GhostSearch {
+    found: Decoration[];
+    selection: Selection;
+    pickerPos: number;
+}
+
+function noteGhostDecoration(search: GhostSearch, node: PMNode, context: { pos: number; parent: PMNode | null }): void {
+    const decoration = ghostDecoration(
+        { node, pos: context.pos, parent: context.parent, selection: search.selection },
+        search.pickerPos,
+    );
+    if (decoration) {
+        search.found.push(decoration);
+    }
+}
+
 function createGhostDecorations(doc: PMNode, selection: Selection, pickerPos: number): DecorationSet {
     if (!(selection instanceof TextSelection)) {
         return DecorationSet.empty;
     }
-    const found: Decoration[] = [];
-    doc.descendants((node, pos, parent) => {
-        const decoration = ghostDecoration({ node, pos, parent, selection }, pickerPos);
-        if (decoration) {
-            found.push(decoration);
-        }
-    });
-    return DecorationSet.create(doc, found);
+    const search: GhostSearch = { found: [], selection, pickerPos };
+    doc.descendants((node, pos, parent) => noteGhostDecoration(search, node, { pos, parent }));
+    return DecorationSet.create(doc, search.found);
 }
 
 function focusedGhostDecorations(editor: Editor, doc: PMNode, selection: Selection): DecorationSet {

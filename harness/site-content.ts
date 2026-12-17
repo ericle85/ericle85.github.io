@@ -15,13 +15,13 @@ import {
     writeManifest,
 } from "./site-files";
 
-async function cmdList(): Promise<void> {
+async function listCommand(): Promise<void> {
     ensureSandbox();
     const manifest = await readManifest();
     out(JSON.stringify(manifest, null, 2));
 }
 
-async function cmdNew(slug: string, flags: Flags): Promise<void> {
+async function newPageCommand(slug: string, flags: Flags): Promise<void> {
     assertSlug(slug);
     ensureSandbox();
     const manifest = await readManifest();
@@ -40,7 +40,7 @@ async function findReferrers(slug: string): Promise<string[]> {
     return [...docs.entries()].filter(([, doc]) => findSubpageSlugs(doc).includes(slug)).map(([pageSlug]) => pageSlug);
 }
 
-async function cmdRm(slug: string): Promise<void> {
+async function removePageCommand(slug: string): Promise<void> {
     assertSlug(slug);
     const manifest = await readManifest();
     if (!manifest.some((entry) => entry.slug === slug)) {
@@ -62,7 +62,7 @@ function renamedEntry(entry: PageEntry, slug: string, title: string): PageEntry 
     return entry;
 }
 
-async function cmdTitle(slug: string, title: string): Promise<void> {
+async function titleCommand(slug: string, title: string): Promise<void> {
     if (!title) {
         throw new Error("title is required");
     }
@@ -75,7 +75,7 @@ async function cmdTitle(slug: string, title: string): Promise<void> {
     out(`${slug} -> ${title}`);
 }
 
-async function cmdDoc(slug: string): Promise<void> {
+async function docCommand(slug: string): Promise<void> {
     const doc = await readDoc(slug);
     if (!doc) {
         throw new Error(`no such page: ${slug}`);
@@ -95,7 +95,7 @@ async function renderTarget(target: string, docs: Map<string, JSONContent>, asTe
     return `--- ${target} ---\n${rendered.html}`;
 }
 
-async function cmdRender(slug: string | null, flags: Flags): Promise<void> {
+async function renderCommand(slug: string | null, flags: Flags): Promise<void> {
     ensureSandbox();
     const { manifest, docs } = await loadSandbox();
     store.setPageList(manifest);
@@ -113,9 +113,9 @@ async function cmdRender(slug: string | null, flags: Flags): Promise<void> {
     }
 }
 
-async function cmdReset(): Promise<void> {
+async function resetCommand(): Promise<void> {
     resetSandbox();
     out("sandbox reset from pages/");
 }
 
-export { cmdDoc, cmdList, cmdNew, cmdRender, cmdReset, cmdRm, cmdTitle };
+export { docCommand, listCommand, newPageCommand, renderCommand, resetCommand, removePageCommand, titleCommand };

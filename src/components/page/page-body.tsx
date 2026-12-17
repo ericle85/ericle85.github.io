@@ -12,22 +12,16 @@ interface PageBodyProps {
     onContentChange: (content: JSONContent) => void;
 }
 
-function PageBody({ pageId, pageState, isEditing, editor, onContentChange }: PageBodyProps): ReactElement | null {
-    switch (pageState.kind) {
-        case "loading": {
-            return null;
-        }
-        case "missing": {
-            return <NotFound />;
-        }
-        case "ready": {
-            return renderPage({ pageId, content: pageState.content, isEditing, editor, onContentChange });
-        }
-        default: {
-            const exhaustive: never = pageState;
-            return exhaustive;
-        }
+function PageBody(props: PageBodyProps): ReactElement | null {
+    const { pageId, pageState, isEditing, editor, onContentChange } = props;
+    if (pageState.kind === "loading") {
+        return null;
     }
+    if (pageState.kind === "missing") {
+        return <NotFound />;
+    }
+    const { content } = pageState;
+    return renderPage({ pageId, content, isEditing, editor, onContentChange });
 }
 
 export { PageBody };

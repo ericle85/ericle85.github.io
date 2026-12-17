@@ -37,6 +37,19 @@ function registerEditorExtras(editor: Editor | null, editable: boolean): (() => 
     };
 }
 
+function attachEditorRef(
+    target: RefObject<Editor | null> | undefined,
+    pageEditor: Editor | null,
+): (() => void) | undefined {
+    if (!target) {
+        return;
+    }
+    target.current = pageEditor;
+    return () => {
+        target.current = null;
+    };
+}
+
 function PageEditor({ pageId, content, editable = false, editor, onContentChange }: PageEditorProps): ReactElement {
     const options: UseEditorOptions = {
         extensions: extensionsFor(editable),
@@ -55,15 +68,7 @@ function PageEditor({ pageId, content, editable = false, editor, onContentChange
         return () => stop?.();
     }, [pageEditor, editable]);
 
-    useEffect(() => {
-        if (!editor) {
-            return;
-        }
-        editor.current = pageEditor;
-        return () => {
-            editor.current = null;
-        };
-    }, [pageEditor, editor]);
+    useEffect(() => attachEditorRef(editor, pageEditor), [pageEditor, editor]);
 
     return <EditorContent editor={pageEditor} />;
 }

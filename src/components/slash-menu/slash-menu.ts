@@ -3,9 +3,9 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import type { Slice } from "@tiptap/pm/model";
 import type { Plugin, Transaction } from "@tiptap/pm/state";
 import { Suggestion, exitSuggestion, type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import { filterSlashItems, slashItems, type SlashItem } from "./slash-menu-items";
-import { createMenuPopup, footerElement, menuItemButton } from "./menu-popup";
+import { cycleIndex, createMenuPopup, renderMenu } from "./menu-popup";
 import { isPagePickerOpen, registerPagePicker } from "./page-picker";
+import { filterSlashItems, slashItems, type SlashItem } from "./slash-menu-items";
 
 interface MenuState {
     popup: HTMLDivElement | null;
@@ -26,19 +26,8 @@ function renderList(state: MenuState): void {
     if (!popup || !currentProps) {
         return;
     }
-    popup.innerHTML = "";
-    for (let index = 0; index < state.items.length; index += 1) {
-        const item = state.items[index]!;
-        popup.append(
-            menuItemButton({
-                title: item.title,
-                hint: item.hint,
-                active: index === state.activeIndex,
-                onClick: () => state.currentProps?.command(item),
-            }),
-        );
-    }
-    popup.append(footerElement());
+    const onSelect = (item: SlashItem): void => currentProps.command(item);
+    renderMenu({ popup, entries: state.items, activeIndex: state.activeIndex, onSelect });
 }
 
 function handleStart(state: MenuState, props: SuggestionProps<SlashItem>): void {
@@ -65,7 +54,7 @@ function moveActive(state: MenuState, delta: number): void {
     if (state.items.length === 0) {
         return;
     }
-    state.activeIndex = (state.activeIndex + delta + state.items.length) % state.items.length;
+    state.activeIndex = cycleIndex(state.activeIndex, delta, state.items.length);
     renderList(state);
 }
 
@@ -124,11 +113,15 @@ function createRenderer(state: MenuState) {
     };
 }
 
+function hasSlashSlice(step: { slice?: Slice }): boolean {
+    if (!step.slice) {
+        return false;
+    }
+    return step.slice.content.textBetween(0, step.slice.content.size).includes("/");
+}
+
 function transactionInsertedSlash(transaction: Transaction): boolean {
-    return transaction.steps.some((step) => {
-        const { slice } = step as { slice?: Slice };
-        return Boolean(slice && slice.content.textBetween(0, slice.content.size).includes("/"));
-    });
+    return transaction.steps.some((step) => hasSlashSlice(step as { slice?: Slice }));
 }
 
 function typedSlashTransaction(transaction: Transaction): boolean {

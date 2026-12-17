@@ -19,18 +19,13 @@ export default function App(): ReactElement {
     useSubpageLinks();
     usePageUrl(pageId, pageState.kind === "ready");
 
-    return (
-        <div className="app">
-            <EditButton isEditing={isEditing} onToggle={toggleEditing} />
-            {isEditing && hasLocalEdits && <RestoreButton />}
-            <Breadcrumbs pageList={pageList} pageId={pageId} />
-            <PageBody
-                pageId={pageId}
-                pageState={pageState}
-                isEditing={isEditing}
-                editor={editor}
-                onContentChange={saveEditsLocally}
-            />
-        </div>
-    );
+    const toolbar = <EditButton isEditing={isEditing} onToggle={toggleEditing} />;
+    const restore = isEditing && hasLocalEdits && <RestoreButton />;
+    const crumbs = <Breadcrumbs pageList={pageList} pageId={pageId} />;
+    const bodyProps = { pageId, pageState, isEditing, editor, onContentChange: saveEditsLocally };
+    const body = <PageBody {...bodyProps} />;
+
+    const children = [toolbar, restore, crumbs, body];
+
+    return <div className="app">{children}</div>;
 }

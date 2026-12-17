@@ -36,16 +36,15 @@ function PageTitleDisplay({ title, pageId, isEditing, editor }: PageTitleProps):
     if (!isEditing) {
         return <h1 className="page-title">{title}</h1>;
     }
-    return (
-        <input
-            className="page-title"
-            value={title}
-            placeholder="New page"
-            aria-label="Page title"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setTitle(pageId, event.target.value)}
-            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editor)}
-        />
-    );
+    const inputProps = {
+        className: "page-title",
+        value: title,
+        placeholder: "New page",
+        "aria-label": "Page title",
+        onChange: (event: ChangeEvent<HTMLInputElement>) => setTitle(pageId, event.target.value),
+        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => commitTitle(event, editor),
+    };
+    return <input {...inputProps} />;
 }
 
 export { PageTitleDisplay };
