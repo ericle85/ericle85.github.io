@@ -68,8 +68,16 @@ function moveSelectionOffAtom(editor: Editor): void {
     if (!(selection instanceof NodeSelection)) {
         return;
     }
-    const pos = Math.min(selection.to, editor.state.doc.content.size);
-    editor.chain().focus().setTextSelection(TextSelection.near(editor.state.doc.resolve(pos), 1)).run();
+    const { $from, $to, node } = selection;
+    const next = TextSelection.near($to, 1);
+    if (
+        node.type.name === "subpage" &&
+        $from.parent.type.name === "listItem" &&
+        (!(next instanceof TextSelection) || next.from < $to.pos || next.from >= $from.after(-1))
+    ) {
+        return;
+    }
+    editor.chain().focus().setTextSelection(next).run();
 }
 
 function insertPasted(editor: Editor, fragment: Fragment): void {

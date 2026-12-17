@@ -1,5 +1,13 @@
 import { type Editor, Extension } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import {
+    NodeSelection,
+    Plugin,
+    PluginKey,
+    Selection,
+    TextSelection,
+    type EditorState,
+    type Transaction,
+} from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { unitDescriptors } from "../drag-handle/drag-handle-drop";
 import {
@@ -85,8 +93,8 @@ function handleCursorArrow(editor: Editor, event: KeyboardEvent): boolean {
         !event.metaKey &&
         !event.ctrlKey &&
         selection instanceof NodeSelection &&
-        selection.from === 0 &&
-        cursorBlockNames.has(selection.node.type.name)
+        cursorBlockNames.has(selection.node.type.name) &&
+        Selection.findFrom(selection.$from, -1) === null
     );
 }
 

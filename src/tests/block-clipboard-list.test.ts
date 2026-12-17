@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { NodeSelection } from "@tiptap/pm/state";
 import { registerBlockClipboard } from "../components/editor/block-clipboard";
 import { markSelected } from "../components/editor/block-selection";
+import { keydown } from "./editor-test-helpers";
 import { makeEditor } from "./selection-rect-test-helpers";
 import { domDocument, installDomGlobals } from "./editor-test-setup";
 
@@ -106,6 +107,39 @@ test("pasting a list item into a list item adds a sibling item", () => {
 
     target.destroy();
     source.destroy();
+});
+
+test.each([
+    ["bulletList", "paragraph"],
+    ["orderedList", "paragraph"],
+    ["bulletList", "bulletList"],
+    ["orderedList", "orderedList"],
+] as const)("Enter after pasting a %s ending in a page into a %s adds a marked item", (type, into) => {
+    const page = { type: "subpage", attrs: { slug: "s" } };
+    const source = makeEditor({
+        type: "doc",
+        content: [{ type, content: [listItemWithText("Alpha"), listItem(page)] }],
+    });
+    const destination: JsonNode = { type: into };
+    if (into !== "paragraph") {
+        destination.content = [listItemWithText("Target")];
+    }
+    const target = makeEditor({ type: "doc", content: [destination] });
+    try {
+        const at = Math.max(1, endOfText(target, "Target"));
+        pasteBlocks(target, copyBlocks(source, [0, 1]), at);
+        keydown(target, "Enter");
+
+        expect(
+            json(target)
+                .content?.[0]?.content?.slice(-3)
+                .map((item) => item.content?.[0]?.type),
+        ).toEqual(["paragraph", "subpage", "paragraph"]);
+        expect(target.state.selection.$from.node(-2).type.name).toBe(type);
+    } finally {
+        target.destroy();
+        source.destroy();
+    }
 });
 
 test("pasting a page link into a list item adds a bulleted link item", () => {

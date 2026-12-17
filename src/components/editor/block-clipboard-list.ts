@@ -73,16 +73,14 @@ function wrappedListItems(editor: Editor, nodes: PMNode[]): PMNode[] | null {
     return nodes.map((node) => liType.create(null, [node]));
 }
 
-function endsWithTextblock(node: PMNode): boolean {
+function caretBias(node: PMNode): -1 | 1 {
     let current = node;
     while (!current.isTextblock && current.childCount > 0) {
         current = current.lastChild!;
     }
-    return current.isTextblock;
-}
-
-function caretBias(node: PMNode): -1 | 1 {
-    if (endsWithTextblock(node)) {
+    const endsInPageItem =
+        current.type.name === "subpage" && (node.type.name === "listItem" || isListType(node.type.name));
+    if (current.isTextblock || endsInPageItem) {
         return -1;
     }
     return 1;
