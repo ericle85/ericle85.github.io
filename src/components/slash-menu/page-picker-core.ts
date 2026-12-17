@@ -1,4 +1,3 @@
-import type { Editor } from "@tiptap/core";
 import { type EditorState, PluginKey, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { getManifest } from "../../lib/store";
@@ -17,21 +16,10 @@ interface PageChoice {
     slug: string;
 }
 
-interface PagePickerController {
-    open: (currentSlug: string) => void;
-    close: () => void;
-    sync: (state: PickerState) => void;
-    move: (delta: number) => void;
-    choose: () => void;
-    typeText: (text: string) => void;
-    backspace: () => void;
-}
-
 const inactiveState: PickerState = { active: false, query: "", blockPos: -1 };
 
 const pagePickerKey = new PluginKey<PickerState>("pagePicker");
 
-const controllers = new WeakMap<Editor, PagePickerController>();
 const activeViews = new Set<EditorView>();
 
 function pagePickerState(state: EditorState): PickerState | null {
@@ -94,7 +82,6 @@ function currentBlockPos(state: EditorState): number {
 export {
     activeViews,
     applyPickerTransaction,
-    controllers,
     currentBlockPos,
     filterPageChoices,
     inactiveState,
@@ -102,4 +89,4 @@ export {
     pagePickerKey,
     pagePickerState,
 };
-export type { PageChoice, PagePickerController, PickerMeta, PickerState };
+export type { PageChoice, PickerMeta, PickerState };

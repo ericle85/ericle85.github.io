@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { filterSlashItems, slashItems } from "../components/slash-menu/slash-menu";
-import { filterPageChoices } from "../components/slash-menu/page-picker";
+import { filterPageChoices, openPagePicker } from "../components/slash-menu/page-picker";
+import { insertSubpageLink } from "../components/slash-menu/subpage-insert";
+import { keydown, para, paraText, subpage } from "./editor-test-helpers";
+import { domDocument, makeEditor } from "./editor-test-setup";
 import { getManifest, setManifest, setTitle } from "../lib/store";
 
 test("filterSlashItems filters by title, case-insensitive", () => {
@@ -36,6 +39,39 @@ test("filterPageChoices always puts new page first and filters existing pages by
         expect(filterPageChoices("").map((choice) => choice.title)).toEqual(["New page", "Renamed", "Projects"]);
         expect(filterPageChoices("renamed")[1]?.slug).toBe("about");
     } finally {
+        setManifest(previous);
+    }
+});
+
+test("inserting a second link to a page puts the caret after the new link", () => {
+    const editor = makeEditor({ type: "doc", content: [subpage("home"), paraText("after first"), para()] });
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+
+    insertSubpageLink(editor, "home");
+
+    expect(editor.state.doc.children.filter((node) => node.type.name === "subpage")).toHaveLength(2);
+    expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1);
+    expect(editor.state.selection.$from.parent.textContent).toBe("");
+
+    editor.destroy();
+});
+
+test("Enter selects the displayed page even if the manifest changes while the picker is open", () => {
+    const previous = getManifest();
+    const editor = makeEditor();
+    try {
+        setManifest([{ slug: "about", title: "About", parent: null }]);
+        openPagePicker(editor, "home");
+        keydown(editor, "ArrowDown");
+
+        expect(domDocument.querySelector(".slash-item.active")?.textContent).toBe("About");
+
+        setManifest([{ slug: "projects", title: "Projects", parent: null }]);
+        keydown(editor, "Enter");
+
+        expect(editor.state.doc.firstChild?.attrs.slug).toBe("about");
+    } finally {
+        editor.destroy();
         setManifest(previous);
     }
 });

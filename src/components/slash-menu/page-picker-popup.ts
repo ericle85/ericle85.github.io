@@ -1,25 +1,12 @@
 import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
-import {
-    activeViews,
-    filterPageChoices,
-    pagePickerKey,
-    type PageChoice,
-    type PickerMeta,
-    type PickerState,
-} from "./page-picker-core";
+import { activeViews, type PageChoice, type PickerState } from "./page-picker-core";
 import { createMenuPopup, footerElement, menuItemButton } from "./menu-popup";
 
-interface SyncOptions {
-    state: PickerState;
-    currentSlug: string;
-    onChoose: (index: number) => void;
-}
-
 interface PickerPopup {
-    sync: (options: SyncOptions) => void;
+    sync: (state: PickerState, choices: PageChoice[] | false) => void;
     move: (delta: number) => void;
-    activeIndex: () => number;
+    choose: () => void;
 }
 
 interface PopupContext {
@@ -28,8 +15,7 @@ interface PopupContext {
     choices: PageChoice[];
     activeIndex: number;
     lastQuery: string;
-    lastBlockPos: number;
-    onChoose: (index: number) => void;
+    onChoose: (choice: PageChoice) => void;
     onOutside: (event: MouseEvent) => void;
 }
 
@@ -44,18 +30,6 @@ function positionPopup(view: EditorView, popup: HTMLDivElement): void {
         popup.style.left = "20px";
         popup.style.top = "20px";
     }
-}
-
-function dispatchMeta(editor: Editor, meta: PickerMeta): void {
-    const tr = editor.state.tr.setMeta(pagePickerKey, meta).setMeta("addToHistory", false);
-    editor.view.dispatch(tr);
-}
-
-function handleOutsideDown(ctx: PopupContext, event: MouseEvent): void {
-    if (!ctx.popup || ctx.popup.contains(event.target as Node)) {
-        return;
-    }
-    dispatchMeta(ctx.editor, { type: "close" });
 }
 
 function closePopup(ctx: PopupContext): void {
@@ -79,7 +53,7 @@ function renderPopup(ctx: PopupContext): void {
             menuItemButton({
                 title: choice.title,
                 active: index === ctx.activeIndex,
-                onClick: () => ctx.onChoose(index),
+                onClick: () => ctx.onChoose(choice),
             }),
         );
     }
@@ -94,31 +68,30 @@ function openPopup(ctx: PopupContext): void {
     activeViews.add(ctx.editor.view);
 }
 
-function syncPopup(ctx: PopupContext, options: SyncOptions): void {
-    const { state, currentSlug, onChoose } = options;
-    if (!state.active) {
+function syncPopup(ctx: PopupContext, state: PickerState, choices: PageChoice[] | false): void {
+    if (!choices) {
         closePopup(ctx);
         ctx.lastQuery = "";
-        ctx.lastBlockPos = -1;
+        ctx.activeIndex = 0;
         return;
     }
-    ctx.onChoose = onChoose;
     const queryChanged = state.query !== ctx.lastQuery;
-    const blockChanged = state.blockPos !== ctx.lastBlockPos;
+    const choicesChanged =
+        choices.length !== ctx.choices.length ||
+        choices.some(
+            (choice, index) => choice.slug !== ctx.choices[index]?.slug || choice.title !== ctx.choices[index]?.title,
+        );
     ctx.lastQuery = state.query;
-    ctx.lastBlockPos = state.blockPos;
-    ctx.choices = filterPageChoices(state.query, currentSlug);
-    if (ctx.activeIndex >= ctx.choices.length) {
-        ctx.activeIndex = Math.max(0, ctx.choices.length - 1);
-    }
+    ctx.choices = choices;
+    ctx.activeIndex = Math.min(ctx.activeIndex, Math.max(0, choices.length - 1));
     if (queryChanged) {
         ctx.activeIndex = 0;
     }
     const wasOpen = ctx.popup !== null;
-    if (!ctx.popup) {
+    if (!wasOpen) {
         openPopup(ctx);
     }
-    if (!wasOpen || queryChanged || blockChanged) {
+    if (!wasOpen || queryChanged || choicesChanged) {
         renderPopup(ctx);
     }
 }
@@ -131,23 +104,30 @@ function movePopup(ctx: PopupContext, delta: number): void {
     renderPopup(ctx);
 }
 
-function createPickerPopup(editor: Editor): PickerPopup {
+function createPickerPopup(editor: Editor, onChoose: (choice: PageChoice) => void, close: () => void): PickerPopup {
     const ctx: PopupContext = {
         editor,
         popup: null,
         choices: [],
         activeIndex: 0,
         lastQuery: "",
-        lastBlockPos: -1,
-        onChoose: () => 0,
-        onOutside: (event) => handleOutsideDown(ctx, event),
+        onChoose,
+        onOutside: (event) => {
+            if (ctx.popup && !ctx.popup.contains(event.target as Node)) {
+                close();
+            }
+        },
     };
     return {
-        sync: (options) => syncPopup(ctx, options),
+        sync: (state, choices) => syncPopup(ctx, state, choices),
         move: (delta) => movePopup(ctx, delta),
-        activeIndex: () => ctx.activeIndex,
+        choose: () => {
+            const choice = ctx.choices[ctx.activeIndex];
+            if (choice) {
+                onChoose(choice);
+            }
+        },
     };
 }
 
 export { createPickerPopup };
-export type { PickerPopup, SyncOptions };

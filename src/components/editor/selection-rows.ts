@@ -1,8 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import type { Transaction } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { isListType } from "../blocks/list";
-import { posOfIndex } from "../drag-handle/drag-handle-moves";
 import { type UnitDescriptor, unitDescriptors } from "../drag-handle/drag-handle-drop";
 
 interface SelectionRow {
@@ -124,20 +123,31 @@ function canDropNested(rows: SelectionRow[], drop: NestedDrop, copy: boolean): b
     return !rows.some(({ pos, node }) => drop.row.pos >= pos && drop.row.pos < pos + node.nodeSize);
 }
 
-function removeRow(tr: Transaction, row: SelectionRow): void {
-    const from = tr.mapping.map(row.pos);
+function removeRow(tr: Transaction, pos: number): void {
+    const from = tr.mapping.map(pos);
     const $from = tr.doc.resolve(from);
-    if (row.list && $from.parent.childCount === 1) {
+    if (isListType($from.parent.type.name) && $from.parent.childCount === 1) {
         tr.delete($from.before(), $from.after());
         return;
     }
-    tr.delete(from, from + row.node.nodeSize);
+    tr.delete(from, from + $from.nodeAfter!.nodeSize);
 }
 
-function removeRows(tr: Transaction, rows: SelectionRow[]): void {
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-        removeRow(tr, rows[index]!);
+function removeRows(tr: Transaction, positions: number[]): void {
+    for (let index = positions.length - 1; index >= 0; index -= 1) {
+        removeRow(tr, positions[index]!);
     }
+}
+
+function moveRows(editor: Editor, positions: number[], insert: (tr: Transaction) => number): boolean {
+    return editor.commands.command(({ tr, dispatch }) => {
+        tr.setMeta("skipTrailingNode", true);
+        removeRows(tr, positions);
+        const anchor = insert(tr);
+        tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
+        dispatch?.(tr);
+        return true;
+    });
 }
 
 function wrapRows(rows: SelectionRow[]): Fragment {
@@ -232,7 +242,10 @@ function insertRows(tr: Transaction, rows: SelectionRow[], slot: number): number
         tr.insert(next.pos + 1, wrapRows(rows));
         return next.pos + 1;
     }
-    const pos = posOfIndex(tr.doc, next?.docIndex ?? tr.doc.childCount);
+    let pos = next?.pos ?? tr.doc.content.size;
+    if (next?.listType) {
+        pos = tr.doc.resolve(pos).before();
+    }
     tr.insert(pos, wrapRows(rows));
     return pos;
 }
@@ -243,6 +256,7 @@ export {
     insertNested,
     insertRows,
     nestedDropAt,
+    moveRows,
     type NestedDrop,
     ownRowRect,
     removeRows,

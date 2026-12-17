@@ -2,7 +2,6 @@ import type { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import {
     applyPickerTransaction,
-    controllers,
     currentBlockPos,
     filterPageChoices,
     inactiveState,
@@ -12,7 +11,7 @@ import {
     type PickerMeta,
     type PickerState,
 } from "./page-picker-core";
-import { createPickerPopup, type PickerPopup } from "./page-picker-popup";
+import { createPickerPopup } from "./page-picker-popup";
 import { addPage } from "../../lib/store";
 import { insertSubpageLink } from "./subpage-insert";
 
@@ -26,28 +25,7 @@ interface Controller {
     backspace: () => void;
 }
 
-interface ChooseOptions {
-    editor: Editor;
-    currentSlug: string;
-    index: number;
-    choices: PageChoice[];
-}
-
-function choosePage(options: ChooseOptions): void {
-    const { editor, currentSlug, index, choices } = options;
-    const choice = choices[index];
-    if (!choice) {
-        return;
-    }
-    const tr = editor.state.tr.setMeta(pagePickerKey, { type: "close" }).setMeta("addToHistory", false);
-    editor.view.dispatch(tr);
-    if (choice.kind === "existing") {
-        insertSubpageLink(editor, choice.slug);
-        return;
-    }
-    const entry = addPage(currentSlug);
-    insertSubpageLink(editor, entry.slug);
-}
+const controllers = new WeakMap<Editor, Controller>();
 
 function handleKey(controller: Controller, event: KeyboardEvent): boolean {
     if (event.key === "ArrowUp") {
@@ -73,37 +51,35 @@ function handleKey(controller: Controller, event: KeyboardEvent): boolean {
     return false;
 }
 
-function createController(editor: Editor, popup: PickerPopup): Controller {
+function createController(editor: Editor): Controller {
     let currentSlug = "";
     let latestState: PickerState = inactiveState;
     const dispatchMeta = (meta: PickerMeta): void => {
         const tr = editor.state.tr.setMeta(pagePickerKey, meta).setMeta("addToHistory", false);
         editor.view.dispatch(tr);
     };
-    const sync = (state: PickerState): void => {
-        latestState = state;
-        const choices = filterPageChoices(state.query, currentSlug);
-        popup.sync({
-            state,
-            currentSlug,
-            onChoose: (index) => choosePage({ editor, currentSlug, index, choices }),
-        });
+    const close = () => dispatchMeta({ type: "close" });
+    const choose = (choice: PageChoice): void => {
+        close();
+        if (choice.kind === "existing") {
+            insertSubpageLink(editor, choice.slug);
+            return;
+        }
+        insertSubpageLink(editor, addPage(currentSlug).slug);
     };
+    const popup = createPickerPopup(editor, choose, close);
     return {
         open: (slug) => {
             currentSlug = slug;
             dispatchMeta({ type: "open", blockPos: currentBlockPos(editor.state) });
         },
-        close: () => dispatchMeta({ type: "close" }),
-        sync,
-        move: (delta) => popup.move(delta),
-        choose: () =>
-            choosePage({
-                editor,
-                currentSlug,
-                index: popup.activeIndex(),
-                choices: filterPageChoices(latestState.query, currentSlug),
-            }),
+        close,
+        sync: (state) => {
+            latestState = state;
+            popup.sync(state, state.active && filterPageChoices(state.query, currentSlug));
+        },
+        move: popup.move,
+        choose: popup.choose,
         typeText: (text) => dispatchMeta({ type: "query", query: latestState.query + text }),
         backspace: () => {
             if (latestState.query.length === 0) {
@@ -157,7 +133,7 @@ function registerPagePicker(editor: Editor): void {
     if (controllers.has(editor)) {
         return;
     }
-    const controller = createController(editor, createPickerPopup(editor));
+    const controller = createController(editor);
     controllers.set(editor, controller);
     editor.registerPlugin(pickerPlugin(controller), (registered, plugins) => [registered, ...plugins]);
 }

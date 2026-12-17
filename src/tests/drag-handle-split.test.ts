@@ -40,7 +40,7 @@ test("splitListAt works when the dragged block sits after the list", () => {
 });
 
 test("splitListAt keeps the original start number in the second half", () => {
-    const list = orderedList([orderedItem("a"), orderedItem("b"), orderedItem("c"), orderedItem("d")], 1);
+    const list = orderedList([orderedItem("a"), orderedItem("b"), orderedItem("c"), orderedItem("d")], 5);
     const editor = makeDragEditor(docOf(paraText("top"), list));
 
     expect(splitListAt({ editor, listDocIndex: 1, splitPos: itemPos(editor, 2), blockFrom: 0 })).toBe(true);
@@ -50,8 +50,8 @@ test("splitListAt keeps the original start number in the second half", () => {
     expect(types(editor)).toEqual(["orderedList", "paragraph", "orderedList"]);
     expect(json.content?.[0]?.content).toHaveLength(2);
     expect(json.content?.[2]?.content).toHaveLength(2);
-    expect(json.content?.[0]?.attrs?.start).toBe(1);
-    expect(json.content?.[2]?.attrs?.start).toBe(1);
+    expect(json.content?.[0]?.attrs?.start).toBe(5);
+    expect(json.content?.[2]?.attrs?.start).toBe(5);
 
     editor.destroy();
 });

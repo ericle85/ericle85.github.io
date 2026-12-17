@@ -8,10 +8,10 @@ import {
     selectedDropIndex,
     type SelectionDrop,
 } from "../editor/block-selection";
-import { showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
+import { boundaries, showDropLine, slotForY as dropSlotAtY } from "../editor/selection-rect-geometry";
 import { ownRowRect, selectionRows } from "../editor/selection-rows";
 import { createDragGhost, liftGhost, type MoveGhost } from "./drag-ghost";
-import { collectElements, pairUnits, resolveDrop, type Drop, type Unit, unitDescriptors } from "./drag-handle-drop";
+import { resolveDrop, topLevelUnits, type Drop, type Unit } from "./drag-handle-drop";
 import { moveBlockMergingLists, moveListItem, moveListItemToNewList, splitListAt } from "./drag-handle-moves";
 import { createDragScroll } from "./drag-scroll";
 
@@ -28,31 +28,12 @@ interface HandleState {
     moveGhost: MoveGhost | null;
 }
 
-function unitsOf(state: HandleState): Unit[] {
-    return pairUnits(unitDescriptors(state.editor.state.doc), collectElements(state.editor.view.dom));
-}
-
-function boundariesOf(us: Unit[]): number[] {
-    const rects = us.map((u) => u.el.getBoundingClientRect());
-    return rects.slice(1).map((next, i) => (rects[i]!.bottom + next.top) / 2);
-}
-
-function slotForY(mids: number[], y: number): number {
-    const idx = mids.findIndex((mid) => y <= mid);
-    if (idx === -1) {
-        return mids.length;
+function hoverSlot(units: Unit[], y: number): number {
+    const index = boundaries(units.map(({ el }) => el)).findIndex((mid) => y <= mid);
+    if (index === -1) {
+        return units.length - 1;
     }
-    return idx;
-}
-
-function slotAtY(state: HandleState, y: number): number {
-    const us = unitsOf(state);
-    const slot = slotForY(boundariesOf(us), y);
-    const last = us.at(-1) ?? null;
-    if (last && y > last.el.getBoundingClientRect().bottom) {
-        return us.length;
-    }
-    return slot;
+    return index;
 }
 
 function hideHandle(state: HandleState): void {
@@ -70,14 +51,14 @@ function showHandle(state: HandleState, block: HTMLElement | undefined): void {
     state.handle.style.display = "block";
     state.handle.style.left = `${(host ?? rect).left - state.handle.offsetWidth - 15}px`;
     const style = getComputedStyle(block);
-    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    const lineHeight = Number(style.lineHeight.replace(/px$/u, "")) || Number(style.fontSize.replace(/px$/u, "")) * 1.2;
     const span = Math.min(lineHeight, rect.height || lineHeight);
     state.handle.style.top = `${rect.top + (span - state.handle.offsetHeight) / 2}px`;
     state.hovered = block;
 }
 
 function sourceIndex(state: HandleState): number {
-    const pos = unitsOf(state)[state.dragFrom]?.pos;
+    const pos = topLevelUnits(state.editor)[state.dragFrom]?.pos;
     return selectionRows(state.editor.state.doc).findIndex((row) => row.pos === pos);
 }
 
@@ -96,7 +77,7 @@ function updateIndicator(state: HandleState, slot: number, event: MouseEvent): v
         state.indicator.style.display = "none";
         return;
     }
-    const units = unitsOf(state);
+    const units = topLevelUnits(state.editor);
     if (nested || copy || resolveDrop(units, state.dragFrom, slot)) {
         showDropLine(
             state.indicator,
@@ -126,13 +107,13 @@ function handleMouseMove(state: HandleState, event: MouseEvent): void {
         hideHandle(state);
         return;
     }
-    const units = unitsOf(state);
+    const units = topLevelUnits(state.editor);
     const children = state.editor.view.dom.querySelectorAll<HTMLElement>(":scope > :is(ul, ol) li li");
     const nested = [...children].find((el) => {
         const { top, bottom } = ownRowRect(el);
         return event.clientY >= top && event.clientY < bottom;
     });
-    showHandle(state, nested ?? units[Math.min(slotAtY(state, event.clientY), units.length - 1)]?.el);
+    showHandle(state, nested ?? units[hoverSlot(units, event.clientY)]?.el);
 }
 
 function handleMouseDown(state: HandleState, event: MouseEvent, grabSelected?: GrabSelected): void {
@@ -145,7 +126,7 @@ function handleMouseDown(state: HandleState, event: MouseEvent, grabSelected?: G
         hideHandle(state);
         return;
     }
-    const index = unitsOf(state).findIndex((unit) => unit.el === block);
+    const index = topLevelUnits(state.editor).findIndex((unit) => unit.el === block);
     if (index === -1) {
         return;
     }
@@ -165,7 +146,7 @@ function handleDocMouseMove(state: HandleState, event: MouseEvent): void {
     }
     state.dragMoved = true;
     state.dragSlot = dropSlotAtY(
-        unitsOf(state).map((unit) => unit.el),
+        topLevelUnits(state.editor).map((unit) => unit.el),
         event.clientY,
     );
     updateIndicator(state, state.dragSlot, event);
@@ -207,7 +188,7 @@ function handleDocMouseUp(state: HandleState, event: MouseEvent): void {
     if (state.dragFrom < 0) {
         return;
     }
-    const us = unitsOf(state);
+    const us = topLevelUnits(state.editor);
     const { dragFrom: from, dragSlot: slot, dragMoved } = state;
     const special = specialDrop(state, event);
     const index = sourceIndex(state);
@@ -276,7 +257,7 @@ function registerDragHandle(editor: Editor, grabSelected?: GrabSelected): () => 
         }
         if (event.key === "Escape" && state.dragFrom >= 0) {
             scroll.stop();
-            resetDrag(state, unitsOf(state)[state.dragFrom]);
+            resetDrag(state, topLevelUnits(state.editor)[state.dragFrom]);
             event.preventDefault();
             event.stopPropagation();
             return;

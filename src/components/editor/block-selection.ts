@@ -16,6 +16,7 @@ import {
     insertNested,
     insertRows,
     nestedDropAt,
+    moveRows,
     type NestedDrop,
     removeRows,
     selectedRows,
@@ -184,7 +185,10 @@ function deleteSelected(editor: Editor): boolean {
     }
     editor.commands.command(({ tr, dispatch }) => {
         const rows = selectedRows(selectionRows(tr.doc), indices);
-        removeRows(tr, rows);
+        removeRows(
+            tr,
+            rows.map((row) => row.pos),
+        );
         const anchor = tr.mapping.map(rows[0]!.pos);
         tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
         dispatch?.(tr);
@@ -241,16 +245,12 @@ function moveSelected(editor: Editor, indices: number[], drop: SelectionDrop): n
         moving = sources.map((row) => ({ ...row, node: doc.type.schema.nodeFromJSON(row.node.toJSON()) }));
     }
     const nodes = new Set(moving.map((row) => row.node));
-    editor.commands.command(({ tr, dispatch }) => {
-        tr.setMeta("skipTrailingNode", true);
-        if (!drop.copy) {
-            removeRows(tr, moving);
-        }
-        const anchor = (drop.nested && insertNested(tr, moving, drop.nested)) ?? insertRows(tr, moving, insertAt);
-        tr.setSelection(TextSelection.near(tr.doc.resolve(anchor)));
-        dispatch?.(tr);
-        return true;
-    });
+    const positions = sources.filter(() => !drop.copy).map((row) => row.pos);
+    moveRows(
+        editor,
+        positions,
+        (tr) => (drop.nested && insertNested(tr, moving, drop.nested)) ?? insertRows(tr, moving, insertAt),
+    );
     return selectionRows(editor.state.doc)
         .map(({ node }, index) => ({ node, index }))
         .filter(({ node }) => nodes.has(node))

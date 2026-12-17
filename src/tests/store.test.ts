@@ -96,7 +96,7 @@ test("setTitle adds a manifest entry for unknown slugs", async () => {
     expect(store.getTitle("about")).toBe("About");
 });
 
-test("loadDoc fetches and caches, false on 404", async () => {
+test("loadDoc fetches and caches, null on 404", async () => {
     mockFetch({
         "/pages/index.json": [],
         "/pages/about.json": { type: "doc", content: [] },
@@ -104,9 +104,9 @@ test("loadDoc fetches and caches, false on 404", async () => {
     const store = await freshStore();
     await store.ensureLoaded();
 
-    expect(await store.loadDoc("about")).toBe(true);
+    expect(await store.loadDoc("about")).toEqual({ type: "doc", content: [] });
     expect(store.getDoc("about")).toEqual({ type: "doc", content: [] });
-    expect(await store.loadDoc("ghost")).toBe(false);
+    expect(await store.loadDoc("ghost")).toBeNull();
     expect(store.hasDoc("ghost")).toBe(false);
 });
 

@@ -126,13 +126,13 @@ function createRenderer(state: MenuState) {
 
 function transactionInsertedSlash(transaction: Transaction): boolean {
     return transaction.steps.some((step) => {
-        const slice = (step as { slice?: Slice }).slice;
-        return slice !== undefined && slice.content.textBetween(0, slice.content.size).includes("/");
+        const { slice } = step as { slice?: Slice };
+        return Boolean(slice && slice.content.textBetween(0, slice.content.size).includes("/"));
     });
 }
 
 function typedSlashTransaction(transaction: Transaction): boolean {
-    if (transaction.getMeta("uiEvent") !== undefined) {
+    if (transaction.getMeta("uiEvent")) {
         return false;
     }
     if (isHistoryTransaction(transaction)) {
@@ -141,14 +141,7 @@ function typedSlashTransaction(transaction: Transaction): boolean {
     return transactionInsertedSlash(transaction);
 }
 
-function resolveCurrentSlug(source: string | (() => string)): string {
-    if (typeof source === "function") {
-        return source();
-    }
-    return source;
-}
-
-function createSlashMenuExtension(editor: Editor, currentSlug: string | (() => string)): Plugin {
+function createSlashMenuExtension(editor: Editor, currentSlug: string): Plugin {
     const state: MenuState = {
         popup: null,
         items: [],
@@ -160,13 +153,13 @@ function createSlashMenuExtension(editor: Editor, currentSlug: string | (() => s
         editor,
         char: "/",
         shouldShow: ({ transaction }) => state.popup !== null || typedSlashTransaction(transaction),
-        items: ({ query }) => filterSlashItems(slashItems(resolveCurrentSlug(currentSlug)), query),
+        items: ({ query }) => filterSlashItems(slashItems(currentSlug), query),
         command: ({ editor: target, range, props }) => pickSlashItem(target, range, props),
         render: () => createRenderer(state),
     });
 }
 
-function registerSlashMenu(editor: Editor, currentSlug: string | (() => string)): void {
+function registerSlashMenu(editor: Editor, currentSlug: string): void {
     registerPagePicker(editor);
     editor.registerPlugin(createSlashMenuExtension(editor, currentSlug), (plugin, plugins) => [plugin, ...plugins]);
 }

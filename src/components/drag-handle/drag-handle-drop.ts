@@ -1,13 +1,9 @@
+import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { isListType } from "../blocks/list";
-import { posOfIndex } from "./drag-handle-moves";
 
-interface Unit {
+interface Unit extends UnitDescriptor {
     el: HTMLElement;
-    pos: number;
-    size: number;
-    docIndex: number;
-    listType: string | null;
 }
 
 interface UnitDescriptor {
@@ -132,21 +128,6 @@ function resolveDrop(us: Unit[], dragFrom: number, slot: number): Drop {
     return resolveBlockDrop(from, next, prev);
 }
 
-function listItemsOf(el: HTMLElement): HTMLElement[] {
-    return [...el.children].filter((child) => child.tagName === "LI") as HTMLElement[];
-}
-
-function listOrSelf(el: Element): HTMLElement[] {
-    if (el.tagName === "UL" || el.tagName === "OL") {
-        return listItemsOf(el as HTMLElement);
-    }
-    return [el as HTMLElement];
-}
-
-function collectElements(root: HTMLElement): HTMLElement[] {
-    return [...root.children].flatMap(listOrSelf);
-}
-
 function descriptorsOf(child: PMNode, pos: number, index: number): UnitDescriptor[] {
     if (!isListType(child.type.name)) {
         return [{ pos, size: child.nodeSize, docIndex: index, listType: null }];
@@ -160,17 +141,22 @@ function descriptorsOf(child: PMNode, pos: number, index: number): UnitDescripto
 }
 
 function unitDescriptors(doc: PMNode): UnitDescriptor[] {
-    return doc.children.flatMap((child, index) => descriptorsOf(child, posOfIndex(doc, index), index));
-}
-
-function pairUnits(descriptors: UnitDescriptor[], els: HTMLElement[]): Unit[] {
-    return descriptors.flatMap((descriptor, i) => {
-        const el = els[i];
-        if (!el) {
-            return [];
-        }
-        return [{ el, ...descriptor }];
+    let pos = 0;
+    return doc.children.flatMap((child, index) => {
+        const units = descriptorsOf(child, pos, index);
+        pos += child.nodeSize;
+        return units;
     });
 }
 
-export { collectElements, pairUnits, resolveDrop, type Drop, type Unit, type UnitDescriptor, unitDescriptors };
+function topLevelUnits(editor: Editor): Unit[] {
+    return unitDescriptors(editor.state.doc).flatMap((descriptor) => {
+        const el = editor.view.nodeDOM(descriptor.pos);
+        if (el instanceof HTMLElement) {
+            return [{ el, ...descriptor }];
+        }
+        return [];
+    });
+}
+
+export { resolveDrop, topLevelUnits, type Drop, type Unit, type UnitDescriptor, unitDescriptors };

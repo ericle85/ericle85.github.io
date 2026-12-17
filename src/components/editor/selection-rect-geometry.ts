@@ -74,4 +74,4 @@ function showDropLine(indicator: HTMLElement, els: HTMLElement[], drop: Pick<Sel
     indicator.style.display = "block";
 }
 
-export { dragBox, highlight, intersecting, showDropLine, slotForY };
+export { boundaries, dragBox, highlight, intersecting, showDropLine, slotForY };

@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { insertParagraphAtEnd } from "../../lib/editor";
 import { createDragGhost, liftGhost, type MoveGhost } from "../drag-handle/drag-ghost";
-import { collectElements } from "../drag-handle/drag-handle-drop";
+import { topLevelUnits } from "../drag-handle/drag-handle-drop";
 import { createDragScroll, type DragScroll } from "../drag-handle/drag-scroll";
 import {
     blockEls,
@@ -84,7 +84,7 @@ function showIndicator(ctx: RectContext, els: HTMLElement[], drop: SelectionDrop
 }
 
 function finishBlockDrag(ctx: RectContext, drag: NonNullable<DragState["blockDrag"]>, event: MouseEvent): void {
-    const els = collectElements(ctx.editor.view.dom);
+    const els = topLevelUnits(ctx.editor).map(({ el }) => el);
     clearDragging(ctx.editor);
     ctx.indicator.style.display = "none";
     const moved =
@@ -125,7 +125,7 @@ function onMouseMove(ctx: RectContext, event: MouseEvent): void {
     globalThis.getSelection()?.removeAllRanges();
     if (state.blockDrag) {
         state.blockDrag.move(event);
-        const els = collectElements(ctx.editor.view.dom);
+        const els = topLevelUnits(ctx.editor).map(({ el }) => el);
         showIndicator(ctx, els, selectionDrop(ctx, els, event));
         return;
     }
@@ -165,10 +165,10 @@ function onMouseUp(ctx: RectContext, event: MouseEvent): void {
         finishBlockDrag(ctx, blockDrag, event);
     }
     endRectDrag(ctx);
+    if (!state.moved && belowLast) {
+        insertParagraphAtEnd(ctx.editor);
+    }
     if (!state.moved || blockDrag) {
-        if (!state.moved && belowLast) {
-            insertParagraphAtEnd(ctx.editor);
-        }
         return;
     }
     event.preventDefault();

@@ -2,7 +2,6 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import {
     type MouseEvent as ReactMouseEvent,
     type ReactElement,
-    type RefObject,
     useEffect,
     useRef,
     useState,
@@ -10,17 +9,7 @@ import {
 } from "react";
 import { breadcrumbTrail } from "../lib/nav";
 import { navigate, replacePageUrl, useSlug } from "../lib/router";
-import {
-    clearDraft,
-    flushDrafts,
-    getDoc,
-    getManifest,
-    hasChanges,
-    loadDoc,
-    pageHref,
-    setDoc,
-    subscribe,
-} from "../lib/store";
+import { clearDraft, flushDrafts, getManifest, hasChanges, loadDoc, pageHref, setDoc, subscribe } from "../lib/store";
 import { Breadcrumbs } from "./breadcrumbs";
 import { PageEditor } from "./editor/page-editor";
 import { attachKeydownHandler } from "./page-keydown";
@@ -28,60 +17,7 @@ import { PageTitleDisplay } from "./page-title";
 
 interface PageState {
     slug: string;
-    doc: JSONContent;
-}
-
-interface PageSetters {
-    setPage: (page: PageState | null) => void;
-    setNotFound: (found: boolean) => void;
-}
-
-interface LoadState {
-    cancelled: boolean;
-}
-
-interface BodyOptions {
-    notFound: boolean;
-    ready: boolean;
-    page: PageState | null;
-    slug: string;
-    title: string;
-    editing: boolean;
-    editorRef: RefObject<Editor | null>;
-    onDocChange: (doc: JSONContent) => void;
-}
-
-async function fetchPage(slug: string): Promise<PageState | null> {
-    const doc = getDoc(slug);
-    if (doc) {
-        return { slug, doc };
-    }
-    const found = await loadDoc(slug);
-    if (!found) {
-        return null;
-    }
-    const loaded = getDoc(slug);
-    if (!loaded) {
-        return null;
-    }
-    return { slug, doc: loaded };
-}
-
-function applyLoadedPage(result: PageState | null, state: LoadState, setters: PageSetters) {
-    if (state.cancelled) {
-        return;
-    }
-    if (!result) {
-        setters.setPage(null);
-        setters.setNotFound(true);
-        return;
-    }
-    setters.setPage(result);
-}
-
-async function loadAndApply(slug: string, state: LoadState, setters: PageSetters) {
-    const result = await fetchPage(slug);
-    applyLoadedPage(result, state, setters);
+    doc: JSONContent | null;
 }
 
 function handleSubpageClick(event: MouseEvent) {
@@ -151,31 +87,26 @@ function NotFound(): ReactElement {
     );
 }
 
-function bodyItems(options: BodyOptions): ReactElement[] {
-    if (options.notFound) {
-        return [<NotFound key="nf" />];
-    }
-    const { page } = options;
-    if (!options.ready || !page) {
-        return [];
-    }
-    return [
-        <div className="page-content" key="content">
-            <PageTitleDisplay
-                title={options.title}
-                slug={options.slug}
-                editing={options.editing}
-                editorRef={options.editorRef}
-            />
-            <PageEditor
-                slug={options.slug}
-                doc={page.doc}
-                editable={options.editing}
-                editorRef={options.editorRef}
-                onDocChange={options.onDocChange}
-            />
-        </div>,
-    ];
+function usePage(slug: string | null) {
+    const [page, setPage] = useState<PageState | null>(null);
+    useEffect(() => {
+        if (slug === null) {
+            return;
+        }
+        let active = true;
+        const read = async () => {
+            const doc = await loadDoc(slug);
+            if (active) {
+                setPage({ slug, doc });
+            }
+        };
+        read();
+        return () => {
+            active = false;
+            flushDrafts();
+        };
+    }, [slug]);
+    return [page, setPage] as const;
 }
 
 export default function App(): ReactElement {
@@ -183,23 +114,9 @@ export default function App(): ReactElement {
     const slug = routeSlug ?? "home";
     const manifest = useSyncExternalStore(subscribe, getManifest);
     const changed = useSyncExternalStore(subscribe, hasChanges);
-    const [page, setPage] = useState<PageState | null>(null);
-    const [notFound, setNotFound] = useState(false);
+    const [page, setPage] = usePage(routeSlug);
     const [editing, setEditing] = useState(false);
     const editorRef = useRef<Editor | null>(null);
-
-    useEffect(() => {
-        if (routeSlug === null) {
-            return;
-        }
-        setNotFound(false);
-        const state: LoadState = { cancelled: false };
-        loadAndApply(routeSlug, state, { setPage, setNotFound });
-        return () => {
-            state.cancelled = true;
-            flushDrafts();
-        };
-    }, [routeSlug]);
 
     useEffect(() => {
         document.addEventListener("click", handleSubpageClick);
@@ -217,7 +134,8 @@ export default function App(): ReactElement {
         setPage({ slug, doc });
     };
 
-    const ready = page?.slug === slug;
+    const doc = page?.slug === slug && page.doc;
+    const ready = Boolean(doc);
     const href = pageHref(slug);
     useEffect(() => {
         if (ready) {
@@ -227,14 +145,26 @@ export default function App(): ReactElement {
 
     const trail = breadcrumbTrail(manifest, slug);
     const title = manifest.find((entry) => entry.slug === slug)?.title ?? "";
-    const body = bodyItems({ notFound, ready, page, slug, title, editing, editorRef, onDocChange: handleDocChange });
 
     return (
         <div className="app">
             <EditButton editing={editing} onToggle={() => setEditing(!editing)} />
             {editing && changed && <RestoreButton />}
             <Breadcrumbs trail={trail} />
-            {body}
+            {doc === null && <NotFound />}
+            {doc && (
+                <div className="page-content">
+                    <PageTitleDisplay title={title} slug={slug} editing={editing} editorRef={editorRef} />
+                    <PageEditor
+                        key={slug}
+                        slug={slug}
+                        doc={doc}
+                        editable={editing}
+                        editorRef={editorRef}
+                        onDocChange={handleDocChange}
+                    />
+                </div>
+            )}
         </div>
     );
 }

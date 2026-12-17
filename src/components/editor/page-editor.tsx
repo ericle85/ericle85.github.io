@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor, type UseEditorOptions } from "@tiptap/react";
-import { type ReactElement, type RefObject, useEffect, useRef } from "react";
+import { type ReactElement, type RefObject, useEffect } from "react";
 import { baseExtensions } from "../../lib/extensions";
 import { GhostText } from "../blocks/ghost-text";
 import { registerDragHandle } from "../drag-handle/drag-handle";
@@ -45,12 +45,10 @@ function PageEditor({ slug, doc, editable, editorRef, onDocChange }: PageEditorP
         onUpdate: ({ editor: live }) => onDocChange(live.getJSON()),
     };
     const editor = useEditor(options, [editable]);
-    const slugRef = useRef(slug);
-    slugRef.current = slug;
 
     useEffect(() => {
-        registerSlashMenu(editor, () => slugRef.current);
-    }, [editor]);
+        registerSlashMenu(editor, slug);
+    }, [editor, slug]);
 
     useEffect(() => {
         const stop = registerEditorExtras(editor, editable);

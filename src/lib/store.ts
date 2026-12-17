@@ -150,16 +150,12 @@ async function fetchDoc(slug: string): Promise<JSONContent | null> {
     return await response.json().catch(() => null);
 }
 
-async function loadDoc(slug: string): Promise<boolean> {
-    if (docs.has(slug)) {
-        return true;
+async function loadDoc(slug: string): Promise<JSONContent | null> {
+    const doc = docs.get(slug) ?? (await fetchDoc(slug));
+    if (doc !== null) {
+        docs.set(slug, doc);
     }
-    const doc = await fetchDoc(slug);
-    if (doc === null) {
-        return false;
-    }
-    docs.set(slug, doc);
-    return true;
+    return doc;
 }
 
 export {

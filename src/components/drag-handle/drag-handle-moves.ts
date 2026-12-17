@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
-import { Fragment, type NodeType, type Node as PMNode } from "@tiptap/pm/model";
-import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { isListType } from "../blocks/list";
+import { moveRows } from "../editor/selection-rows";
 
 interface MoveListItemOptions {
     editor: Editor;
@@ -17,233 +17,111 @@ interface SplitListAtOptions {
     blockFrom: number;
 }
 
-interface SourceList {
-    pos: number;
-    empties: boolean;
-    type: NodeType;
-}
-
-interface SourceRemoval {
-    fromPos: number;
-    size: number;
-    source: SourceList;
-}
-
 function posOfIndex(doc: PMNode, index: number): number {
     return doc.children.slice(0, index).reduce((sum, child) => sum + child.nodeSize, 0);
 }
 
-function listSpanOf(child: PMNode, scan: number, fromPos: number): SourceList | null {
-    if (scan >= fromPos || fromPos >= scan + child.nodeSize || !isListType(child.type.name)) {
-        return null;
-    }
-    return { pos: scan, empties: child.childCount === 1, type: child.type };
-}
-
-function sourceListOf(doc: PMNode, fromPos: number): SourceList | null {
-    let scan = 0;
-    const spans = doc.children.map((child) => {
-        const span = listSpanOf(child, scan, fromPos);
-        scan += child.nodeSize;
-        return span;
-    });
-    return spans.find((span) => span !== null) ?? null;
-}
-
-function mergedInsertAt(insertAt: number, leftPos: number): number {
-    if (insertAt > leftPos) {
-        return insertAt - 2;
-    }
-    return insertAt;
-}
-
-function commitMove(editor: Editor, mutate: (tr: Transaction) => number): boolean {
-    editor.commands.command(({ tr, dispatch }) => {
-        tr.setMeta("skipTrailingNode", true);
-        const anchor = mutate(tr);
-        const target = tr.doc.resolve(Math.min(anchor + 1, tr.doc.content.size));
-        tr.setSelection(TextSelection.near(target));
-        dispatch?.(tr);
-        return true;
-    });
-    return true;
-}
-
-function removeFromSource(tr: Transaction, removal: SourceRemoval): void {
-    tr.delete(removal.fromPos, removal.fromPos + removal.size);
-    if (removal.source.empties) {
-        tr.delete(removal.source.pos, removal.source.pos + 2);
-    }
-}
-
-function moveBlock(editor: Editor, from: number, to: number): boolean {
+function reorderBlock(editor: Editor, { from, to }: { from: number; to: number }, mergeLists: boolean): boolean {
     const { doc } = editor.state;
-    if (from < 0 || from >= doc.childCount) {
-        return false;
-    }
-    if (to < 0 || to > doc.childCount) {
-        return false;
-    }
-    if (to === from || to === from + 1) {
+    if (from < 0 || from >= doc.childCount || to < 0 || to > doc.childCount || to === from || to === from + 1) {
         return false;
     }
     const pos = posOfIndex(doc, from);
-    const size = doc.child(from).nodeSize;
-    let insertAt = posOfIndex(doc, to);
-    if (to > from) {
-        insertAt -= size;
-    }
+    const target = posOfIndex(doc, to);
     const node = doc.child(from);
-    return commitMove(editor, (tr) => {
-        tr.delete(pos, pos + size);
-        tr.insert(insertAt, node);
-        return insertAt;
+    const left = doc.maybeChild(from - 1);
+    const right = doc.maybeChild(from + 1);
+    return moveRows(editor, [pos], (tr) => {
+        if (mergeLists && left && right?.type === left.type && isListType(left.type.name)) {
+            tr.join(tr.mapping.map(pos));
+        }
+        const at = tr.mapping.map(target);
+        tr.insert(at, node);
+        return at + 1;
     });
+}
+
+function moveBlock(editor: Editor, from: number, to: number): boolean {
+    return reorderBlock(editor, { from, to }, false);
 }
 
 function moveBlockMergingLists(editor: Editor, from: number, to: number): boolean {
-    const { doc } = editor.state;
-    if (from < 0 || from >= doc.childCount) {
-        return false;
-    }
-    if (to < 0 || to > doc.childCount) {
-        return false;
-    }
-    if (to === from || to === from + 1) {
-        return false;
-    }
-    if (from <= 0 || from + 1 >= doc.childCount) {
-        return moveBlock(editor, from, to);
-    }
-    const left = doc.child(from - 1);
-    const right = doc.child(from + 1);
-    if (!isListType(left.type.name) || left.type.name !== right.type.name) {
-        return moveBlock(editor, from, to);
-    }
-    const size = doc.child(from).nodeSize;
-    let insertAt = posOfIndex(doc, to);
-    if (to > from) {
-        insertAt -= size;
-    }
-    const leftPos = posOfIndex(doc, from - 1);
-    const items = [...left.children, ...right.children];
-    const merged = left.type.create(left.attrs, items);
-    const node = doc.child(from);
-    const insertPos = mergedInsertAt(insertAt, leftPos);
-    return commitMove(editor, (tr) => {
-        tr.replaceWith(leftPos, leftPos + left.nodeSize + size + right.nodeSize, Fragment.fromArray([merged]));
-        tr.insert(insertPos, node);
-        return insertPos;
-    });
+    return reorderBlock(editor, { from, to }, true);
 }
 
-function moveListItem(options: MoveListItemOptions): boolean {
-    const { editor, fromPos, targetPos, after } = options;
+function moveListItem({ editor, fromPos, targetPos, after }: MoveListItemOptions): boolean {
     const { doc } = editor.state;
     const node = doc.nodeAt(fromPos);
     const target = doc.nodeAt(targetPos);
-    if (node?.type.name !== "listItem" || target?.type.name !== "listItem") {
+    if (node?.type.name !== "listItem" || target?.type.name !== "listItem" || fromPos === targetPos) {
         return false;
     }
-    const size = node.nodeSize;
-    const source = sourceListOf(doc, fromPos);
-    if (!source) {
+    const targetList = doc.resolve(targetPos).parent;
+    if (doc.resolve(fromPos).parent.type !== targetList.type || !isListType(targetList.type.name)) {
         return false;
     }
-    let insertAt = targetPos;
+    let boundary = targetPos;
     if (after) {
-        insertAt += target.nodeSize;
+        boundary += target.nodeSize;
     }
-    if (insertAt > fromPos) {
-        insertAt -= size;
-    }
-    if (source.empties && insertAt > source.pos) {
-        insertAt -= 2;
-    }
-    return commitMove(editor, (tr) => {
-        removeFromSource(tr, { fromPos, size, source });
-        tr.insert(insertAt, node);
-        return insertAt;
+    return moveRows(editor, [fromPos], (tr) => {
+        const at = tr.mapping.map(boundary);
+        tr.insert(at, node);
+        return at + 1;
     });
 }
 
 function moveListItemToNewList(editor: Editor, fromPos: number, targetIndex: number): boolean {
     const { doc } = editor.state;
     const node = doc.nodeAt(fromPos);
-    if (node?.type.name !== "listItem") {
+    if (node?.type.name !== "listItem" || targetIndex < 0) {
         return false;
     }
-    const size = node.nodeSize;
-    const source = sourceListOf(doc, fromPos);
-    if (!source) {
+    const { parent } = doc.resolve(fromPos);
+    if (!isListType(parent.type.name)) {
         return false;
     }
-    const targetPos = posOfIndex(doc, Math.min(targetIndex, doc.childCount));
-    let insertAt = targetPos;
-    if (targetPos > fromPos) {
-        insertAt -= size;
-    }
-    if (source.empties && targetPos > source.pos) {
-        insertAt -= 2;
-    }
-    const newList = source.type.create(null, [node]);
-    return commitMove(editor, (tr) => {
-        removeFromSource(tr, { fromPos, size, source });
-        tr.insert(insertAt, newList);
-        return insertAt;
+    const target = posOfIndex(doc, targetIndex);
+    return moveRows(editor, [fromPos], (tr) => {
+        const at = tr.mapping.map(target);
+        tr.insert(at, parent.type.create(null, node));
+        return at + 1;
     });
 }
 
-function splitIndexOf(list: PMNode, listPos: number, splitPos: number): number {
-    const offsets: number[] = [];
-    let offset = 0;
-    for (const item of list.children) {
-        offsets.push(listPos + 1 + offset);
-        offset += item.nodeSize;
+function itemBoundary(list: PMNode, pos: number, target: number): number {
+    let boundary = pos;
+    const item = list.children.find((child) => {
+        if (boundary >= target) {
+            return true;
+        }
+        boundary += child.nodeSize;
+        return false;
+    });
+    if (!item) {
+        return -1;
     }
-    return offsets.filter((itemOffset) => itemOffset < splitPos).length;
+    return boundary;
 }
 
-function splitInsertAt(blockPos: number, blockSize: number, listPos: number): number {
-    if (blockPos < listPos) {
-        return listPos - blockSize;
-    }
-    return listPos;
-}
-
-function splitListAt(options: SplitListAtOptions): boolean {
-    const { editor, listDocIndex, splitPos, blockFrom } = options;
+function splitListAt({ editor, listDocIndex, splitPos, blockFrom }: SplitListAtOptions): boolean {
     const { doc } = editor.state;
-    if (listDocIndex < 0 || listDocIndex >= doc.childCount) {
+    const list = doc.maybeChild(listDocIndex);
+    const block = doc.maybeChild(blockFrom);
+    if (!list || !block || !isListType(list.type.name) || isListType(block.type.name)) {
         return false;
     }
-    if (blockFrom < 0 || blockFrom >= doc.childCount) {
+    const start = posOfIndex(doc, listDocIndex) + 1;
+    const boundary = itemBoundary(list, start, splitPos);
+    if (boundary <= start) {
         return false;
     }
-    if (listDocIndex === blockFrom) {
-        return false;
-    }
-    const list = doc.child(listDocIndex);
-    const blockNode = doc.child(blockFrom);
-    if (!isListType(list.type.name) || isListType(blockNode.type.name)) {
-        return false;
-    }
-    const listPos = posOfIndex(doc, listDocIndex);
-    const splitIndex = splitIndexOf(list, listPos, splitPos);
-    if (splitIndex <= 0 || splitIndex >= list.childCount) {
-        return false;
-    }
-    const blockSize = blockNode.nodeSize;
-    const blockPos = posOfIndex(doc, blockFrom);
-    const listSize = list.nodeSize;
-    const firstHalf = list.type.create(list.attrs, list.children.slice(0, splitIndex));
-    const secondHalf = list.type.create(list.attrs, list.children.slice(splitIndex));
-    return commitMove(editor, (tr) => {
-        tr.delete(blockPos, blockPos + blockSize);
-        const insertAt = splitInsertAt(blockPos, blockSize, listPos);
-        tr.replaceWith(insertAt, insertAt + listSize, Fragment.fromArray([firstHalf, blockNode, secondHalf]));
-        return insertAt + firstHalf.nodeSize;
+    return moveRows(editor, [posOfIndex(doc, blockFrom)], (tr) => {
+        const at = tr.mapping.map(boundary);
+        tr.split(at);
+        tr.insert(at + 1, block);
+        return at + 2;
     });
 }
 
-export { moveBlock, moveBlockMergingLists, moveListItem, moveListItemToNewList, posOfIndex, splitListAt };
+export { moveBlock, moveBlockMergingLists, moveListItem, moveListItemToNewList, splitListAt };

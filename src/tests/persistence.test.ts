@@ -118,7 +118,7 @@ test("hydrated draft docs load without a network request", async () => {
     const second = await freshStore();
     await second.ensureLoaded();
 
-    expect(await second.loadDoc("home")).toBe(true);
+    expect(await second.loadDoc("home")).toEqual({ type: "doc", content: [] });
     expect(second.getDoc("home")).toEqual({ type: "doc", content: [] });
 });
 
