@@ -62,13 +62,43 @@ function cursorBlock(state: EditorState): DecorationSet {
     ]);
 }
 
+function hidePointer(editor: Editor): void {
+    const doc = editor.view.dom.ownerDocument;
+    const root = doc.documentElement;
+    if (root.classList.contains("hide-cursor")) {
+        return;
+    }
+    root.classList.add("hide-cursor");
+    doc.addEventListener("mousemove", () => root.classList.remove("hide-cursor"), { once: true, capture: true });
+}
+
+function handleCursorArrow(editor: Editor, event: KeyboardEvent): boolean {
+    if (event.isComposing || !event.key.startsWith("Arrow")) {
+        return false;
+    }
+    hidePointer(editor);
+    const { selection } = editor.state;
+    return (
+        event.key === "ArrowUp" &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        selection instanceof NodeSelection &&
+        selection.from === 0 &&
+        cursorBlockNames.has(selection.node.type.name)
+    );
+}
+
 const BlockSelection = Extension.create({
     name: "blockSelection",
     addProseMirrorPlugins() {
         return [
             blockPlugin(SELECTION_KEY, "selected-block"),
             blockPlugin(DRAGGING_KEY, "dragging"),
-            new Plugin({ props: { decorations: cursorBlock } }),
+            new Plugin({
+                props: { decorations: cursorBlock, handleKeyDown: (_, event) => handleCursorArrow(this.editor, event) },
+            }),
         ];
     },
 });
@@ -101,13 +131,6 @@ function setBlockIndices(editor: Editor, key: PluginKey<Set<number>>, indices: n
         dispatch?.(tr);
         return true;
     });
-}
-
-function hidePointer(editor: Editor): void {
-    const doc = editor.view.dom.ownerDocument;
-    const root = doc.documentElement;
-    root.classList.add("hide-cursor");
-    doc.addEventListener("mousemove", () => root.classList.remove("hide-cursor"), { once: true, capture: true });
 }
 
 function clearCaret(editor: Editor): void {

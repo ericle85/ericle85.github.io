@@ -1,6 +1,8 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { type Fragment, Slice } from "@tiptap/pm/model";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { deleteSelected, selectedIndices } from "./block-selection";
+import { insertInList } from "./block-clipboard-list";
 import { selectedRows, selectionRows, wrapRows } from "./selection-rows";
 
 const BLOCKS_MIME = "application/x-tiptap-blocks+json";
@@ -61,13 +63,27 @@ function ownsPaste(editor: Editor, event: ClipboardEvent): boolean {
     return Boolean(target && editor.view.dom.contains(target));
 }
 
+function moveSelectionOffAtom(editor: Editor): void {
+    const { selection } = editor.state;
+    if (!(selection instanceof NodeSelection)) {
+        return;
+    }
+    const pos = Math.min(selection.to, editor.state.doc.content.size);
+    editor.chain().focus().setTextSelection(TextSelection.near(editor.state.doc.resolve(pos), 1)).run();
+}
+
 function insertPasted(editor: Editor, fragment: Fragment): void {
     if (selectedIndices(editor).length > 0) {
         deleteSelected(editor);
     }
+    if (insertInList(editor, fragment)) {
+        moveSelectionOffAtom(editor);
+        return;
+    }
     const { from, to } = editor.state.selection;
     const content = fragment.toJSON() as JSONContent[];
     editor.chain().focus().insertContentAt({ from, to }, content).run();
+    moveSelectionOffAtom(editor);
 }
 
 function onPaste(editor: Editor, event: ClipboardEvent): void {

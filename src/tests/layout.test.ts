@@ -89,3 +89,11 @@ test("page blocks stack on their own lines", () => {
     expect(subpage.display).toBe("block");
     expect(window.getComputedStyle(window.document.querySelector("a[data-subpage]")!).display).toBe("block");
 });
+
+test("page block hover applies only while the pointer is visible", () => {
+    const { rules } = loadStyles();
+    const hover = ruleStyle(rules, ":where(:root:not(.hide-cursor)) a[data-subpage]:hover");
+
+    expect(hover.background).not.toBe("");
+    expect(rules.some((rule) => hasSelector(rule, "a[data-subpage]:hover"))).toBe(false);
+});

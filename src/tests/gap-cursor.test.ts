@@ -6,7 +6,22 @@ import { baseExtensions } from "../lib/extensions";
 import { para, subpage } from "./editor-test-helpers";
 import { domDocument } from "./editor-test-setup";
 
-test("arrow up from a page block selects the page block above instead of a gap cursor", () => {
+const arrowCodes = { ArrowUp: 38, ArrowDown: 40 };
+
+function pressArrow(editor: Editor, key: keyof typeof arrowCodes, repeat = false): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", {
+        key,
+        code: key,
+        keyCode: arrowCodes[key],
+        repeat,
+        bubbles: true,
+        cancelable: true,
+    });
+    editor.view.dom.dispatchEvent(event);
+    return event;
+}
+
+test("arrow keys move between page blocks without wrapping or leaving stale pointer hover", () => {
     const element = domDocument.createElement("div");
     domDocument.body.append(element);
     const editor = new Editor({
@@ -16,13 +31,23 @@ test("arrow up from a page block selects the page block above instead of a gap c
     });
 
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)));
-    editor.view.dom.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowUp", code: "ArrowUp", keyCode: 38, bubbles: true, cancelable: true }),
-    );
+    pressArrow(editor, "ArrowUp");
 
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     expect(editor.state.selection.from).toBe(0);
     expect((editor.view.dom.children[0] as HTMLElement).classList.contains("selected-block")).toBe(true);
+
+    expect(pressArrow(editor, "ArrowUp", true).defaultPrevented).toBe(true);
+    expect(editor.state.selection.from).toBe(0);
+
+    pressArrow(editor, "ArrowDown");
+
+    expect(editor.state.selection.from).toBe(1);
+    expect(domDocument.documentElement.classList.contains("hide-cursor")).toBe(true);
+
+    editor.view.dom.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+
+    expect(domDocument.documentElement.classList.contains("hide-cursor")).toBe(false);
 
     editor.destroy();
 });
