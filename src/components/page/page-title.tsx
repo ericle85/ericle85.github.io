@@ -32,7 +32,7 @@ function commitTitle(event: KeyboardEvent<HTMLInputElement>, editor?: RefObject<
     }
 }
 
-function PageTitleDisplay({ title, pageId, isEditing, editor }: PageTitleProps): ReactElement {
+function PageTitle({ title, pageId, isEditing, editor }: PageTitleProps): ReactElement {
     if (!isEditing) {
         return <h1 className="page-title">{title}</h1>;
     }
@@ -47,4 +47,4 @@ function PageTitleDisplay({ title, pageId, isEditing, editor }: PageTitleProps):
     return <input {...inputProps} />;
 }
 
-export { PageTitleDisplay };
+export { PageTitle };

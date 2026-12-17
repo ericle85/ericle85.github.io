@@ -1,7 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { ReactElement, RefObject } from "react";
+import { PageContent } from "./page-content";
 import { NotFound } from "./page-chrome";
-import { renderPage } from "./render-page";
 import type { PageState } from "./use-open-page";
 
 interface PageBodyProps {
@@ -12,16 +12,14 @@ interface PageBodyProps {
     onContentChange: (content: JSONContent) => void;
 }
 
-function PageBody(props: PageBodyProps): ReactElement | null {
-    const { pageId, pageState, isEditing, editor, onContentChange } = props;
+function PageBody({ pageState, ...pageProps }: PageBodyProps): ReactElement | null {
     if (pageState.kind === "loading") {
         return null;
     }
     if (pageState.kind === "missing") {
         return <NotFound />;
     }
-    const { content } = pageState;
-    return renderPage({ pageId, content, isEditing, editor, onContentChange });
+    return <PageContent {...pageProps} content={pageState.content} />;
 }
 
 export { PageBody };
