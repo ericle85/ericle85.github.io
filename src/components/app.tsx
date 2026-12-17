@@ -1,10 +1,10 @@
 import type { ReactElement } from "react";
-import { useAllPages } from "../lib/store";
 import { Breadcrumbs } from "./page/breadcrumbs";
 import { usePageId, usePageUrl } from "./page/use-page-address";
 import { EditButton } from "./page/edit-button";
 import { RestoreButton } from "./page/restore-button";
 import { PageBody } from "./page/page-body";
+import { useAllPages } from "./page/use-all-pages";
 import { useEditing } from "./page/use-editing";
 import { useOpenPage } from "./page/use-open-page";
 import { useSubpageLinks } from "./page/use-subpage-links";

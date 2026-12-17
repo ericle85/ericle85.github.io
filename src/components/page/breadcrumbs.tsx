@@ -10,16 +10,16 @@ interface BreadcrumbsProps {
 
 interface CrumbProps {
     entry: PageEntry;
-    last: boolean;
+    isCurrent: boolean;
 }
 
-function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string) {
+function crumbNavigate(event: ReactMouseEvent<HTMLAnchorElement>, slug: string): void {
     event.preventDefault();
     navigate(slug);
 }
 
-function Crumb({ entry, last }: CrumbProps): ReactElement {
-    if (last) {
+function Crumb({ entry, isCurrent }: CrumbProps): ReactElement {
+    if (isCurrent) {
         return <span aria-current="page">{entry.title}</span>;
     }
     const onClick = (event: ReactMouseEvent<HTMLAnchorElement>) => crumbNavigate(event, entry.slug);
@@ -27,8 +27,8 @@ function Crumb({ entry, last }: CrumbProps): ReactElement {
     return <a {...linkProps}>{entry.title}</a>;
 }
 
-function crumbItem(entries: PageEntry[], entry: PageEntry, index: number): ReactElement[] {
-    const crumb = <Crumb key={entry.slug} entry={entry} last={index === entries.length - 1} />;
+function crumbItem(entry: PageEntry, index: number, isCurrent: boolean): ReactElement[] {
+    const crumb = <Crumb key={entry.slug} entry={entry} isCurrent={isCurrent} />;
     if (index === 0) {
         return [crumb];
     }
@@ -37,12 +37,9 @@ function crumbItem(entries: PageEntry[], entry: PageEntry, index: number): React
     return [separator, crumb];
 }
 
-function breadcrumbItems(entries: PageEntry[]): ReactElement[] {
-    return entries.flatMap((entry, index) => crumbItem(entries, entry, index));
-}
-
 function Breadcrumbs({ pageList, pageId }: BreadcrumbsProps): ReactElement {
-    const items = breadcrumbItems(breadcrumbs(pageList, pageId));
+    const entries = breadcrumbs(pageList, pageId);
+    const items = entries.flatMap((entry, index) => crumbItem(entry, index, index === entries.length - 1));
     const navProps = { className: "breadcrumbs", "aria-label": "breadcrumbs" };
 
     return <nav {...navProps}>{items}</nav>;

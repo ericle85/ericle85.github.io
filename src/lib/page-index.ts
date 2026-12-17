@@ -1,10 +1,9 @@
-import type { JSONContent } from "@tiptap/core";
 import type { PageEntry } from "./nav";
 import { titleToPath } from "./page-paths";
 
 interface TitlePathRequest {
     pageList: PageEntry[];
-    contents: Map<string, JSONContent>;
+    hasContent: (pageId: string) => boolean;
     title: string;
     pageId: string;
     previous?: string;
@@ -31,7 +30,7 @@ function pageHref(pageList: PageEntry[], pageId: string): string {
 }
 
 function isTitlePathTaken(request: TitlePathRequest, path: string): boolean {
-    if (path === "home" || (path !== request.pageId && request.contents.has(path))) {
+    if (path === "home" || (path !== request.pageId && request.hasContent(path))) {
         return true;
     }
     return request.pageList.some(

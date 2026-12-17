@@ -1,5 +1,4 @@
 import type { JSONContent } from "@tiptap/core";
-import { useSyncExternalStore } from "react";
 import { scheduleContentSave, schedulePageListSave } from "./draft-cache";
 import type { PageEntry } from "./nav";
 import { fetchPageContent, fetchPageList } from "./page-fetch";
@@ -39,12 +38,6 @@ function getPageList(): PageEntry[] {
     return pageList;
 }
 
-function useAllPages(): { pageList: PageEntry[]; hasLocalEdits: boolean } {
-    const currentPageList = useSyncExternalStore(subscribe, getPageList);
-    const localEdits = useSyncExternalStore(subscribe, hasLocalEdits);
-    return { pageList: currentPageList, hasLocalEdits: localEdits };
-}
-
 function commitPageList(entries: PageEntry[]): void {
     pageList = entries;
     editedLocally = true;
@@ -72,8 +65,12 @@ function pageHref(pageId: string): string {
     return pageHrefFor(pageList, pageId);
 }
 
+function hasContent(pageId: string): boolean {
+    return contents.has(pageId);
+}
+
 function titlePath(title: string, pageId: string, previous?: string): string | undefined {
-    return nextTitlePath({ pageList, contents, title, pageId, previous });
+    return nextTitlePath({ pageList, hasContent, title, pageId, previous });
 }
 
 function getTitle(pageId: string): string {
@@ -88,10 +85,6 @@ function setContent(pageId: string, content: JSONContent): void {
     contents.set(pageId, content);
     scheduleContentSave(pageId, content);
     markEdited();
-}
-
-function hasContent(pageId: string): boolean {
-    return contents.has(pageId);
 }
 
 function setTitle(pageId: string, title: string): void {
@@ -162,6 +155,5 @@ export {
     addPage,
     ensureLoaded,
     loadContent,
-    useAllPages,
 };
 export { flushDrafts, clearDraft } from "./draft-cache";
