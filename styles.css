@@ -257,7 +257,7 @@ a[data-subpage] {
   padding-left: 6px;
 }
 
-:where(:root:not(.hide-cursor)) a[data-subpage]:hover {
+:where(:root:not(.hide-cursor)) a[data-subpage].pointer-hover {
   background: #e8e7e4;
 }
 
