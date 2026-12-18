@@ -94,5 +94,35 @@
         <p></p>
       </div>
     </main>
+    <script>
+      (() => {
+        const state = { x: 0, y: 0, inside: false, hovered: null };
+        const anchorAt = (x, y) =>
+          document.elementFromPoint(x, y)?.closest("a[data-subpage]");
+        const setHovered = (next) => {
+          if (state.hovered === next) {
+            return;
+          }
+          state.hovered?.classList.remove("pointer-hover");
+          state.hovered = next;
+          next?.classList.add("pointer-hover");
+        };
+        const refresh = () =>
+          setHovered(state.inside ? anchorAt(state.x, state.y) : null);
+        document.addEventListener("mousemove", (event) => {
+          state.x = event.clientX;
+          state.y = event.clientY;
+          state.inside = true;
+          refresh();
+        });
+        document.addEventListener("mouseout", (event) => {
+          if (event.relatedTarget === null) {
+            state.inside = false;
+            refresh();
+          }
+        });
+        document.addEventListener("scroll", refresh, true);
+      })();
+    </script>
   </body>
 </html>
