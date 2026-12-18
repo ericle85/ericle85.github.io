@@ -1,55 +1,55 @@
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-light.otf") format("opentype");
-    font-weight: 300;
-    font-style: normal;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-light.otf") format("opentype");
+  font-weight: 300;
+  font-style: normal;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-lightitalic.otf") format("opentype");
-    font-weight: 300;
-    font-style: italic;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-lightitalic.otf") format("opentype");
+  font-weight: 300;
+  font-style: italic;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-regular.otf") format("opentype");
-    font-weight: 400;
-    font-style: normal;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-italic.otf") format("opentype");
-    font-weight: 400;
-    font-style: italic;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-medium.otf") format("opentype");
-    font-weight: 500;
-    font-style: normal;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-medium.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-mediumitalic.otf") format("opentype");
-    font-weight: 500;
-    font-style: italic;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-mediumitalic.otf") format("opentype");
+  font-weight: 500;
+  font-style: italic;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-bold.otf") format("opentype");
-    font-weight: 700;
-    font-style: normal;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
 }
 
 @font-face {
-    font-family: "Neue Montreal";
-    src: url("./fonts/neuemontreal-bolditalic.otf") format("opentype");
-    font-weight: 700;
-    font-style: italic;
+  font-family: "Neue Montreal";
+  src: url("./fonts/neuemontreal-bolditalic.otf") format("opentype");
+  font-weight: 700;
+  font-style: italic;
 }
