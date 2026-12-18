@@ -1,0 +1,104 @@
+---
+permalink: /faster-self-driving-car/
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Faster self driving car</title>
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .ProseMirror p:empty {
+        min-height: 1lh;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <nav class="breadcrumbs" aria-label="Breadcrumbs">
+        <a href="/">Eric Le</a><span class="sep">/</span
+        ><span aria-current="page">Faster self driving car</span>
+      </nav>
+      <h1 class="page-title">Faster self driving car</h1>
+      <div class="ProseMirror">
+        <p></p>
+        <p>
+          Two years ago, I made a self driving car algorithm for Berkeley's
+          competition. It was to drive three laps as fast as possible around
+          F1's Monza speedway. My old algorithm was hardcoded python lines and
+          its time was 328s. Since then people have gotten down to 319s. Though
+          still no end to end neural network algorithm. The reason why being
+          that the provided simulator given to participants is not fast enough
+          for training. So I had agents decompile it and rebuild one from
+          scratch, with bit for bit accuracy.
+        </p>
+        <p></p>
+        <p>
+          It took ~5 days to reverse engineer the given Windows executable. My
+          computer was a M-series laptop so the agents used Wine to run the
+          windows executable. Whilst doing so, they collected data on hardcoded
+          existing runs, plus they read directly from the process’s memory to
+          build up a map of where important information is.
+        </p>
+        <p></p>
+        <p>
+          After a few hours we were able to trace the physics and vehicle data
+          back to their source. Soon, by progressively injecting more of the
+          source code back into the official executable, a confirmed full parity
+          sim was up and running. And with a few prompts, I had a sim capable of
+          running 750x faster than realtime (single threaded).
+        </p>
+        <p></p>
+        <p style="margin-left: 1.4em">
+          In total, about two billion tokens were used. Agents used were a mix
+          of Pi, Codex, and Claude Code. Though the interesting stat is the
+          breakdown on input vs output. About 99% of all tokens was input. So a
+          lot of cool problems here to tinker around with.
+        </p>
+        <p></p>
+        <p>Training a policy took a few tries, though it was quite routine:</p>
+        <ol>
+          <li><p>RL to get a good base time (310.75s)</p></li>
+          <li><p>Sweeps to optimize the harness</p></li>
+          <li>
+            <p>Distillation to merge the harness and base policy into one</p>
+          </li>
+          <li>
+            <p>
+              Genetic Algorithms on the distilled policy to milk out the
+              remaining milliseconds
+            </p>
+          </li>
+        </ol>
+        <p>
+          runs here:
+          <a
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            href="https://forge.coreweave.com/wandb/leeric85/roar?nw=nwuserleeric"
+            >https://forge.coreweave.com/wandb/leeric85/roar?nw=nwuserleeric</a
+          >
+        </p>
+        <p></p>
+        <p>My final policy achieved a time of 308.5s</p>
+        <p style="margin-left: 1.4em">
+          <a
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            href="https://youtu.be/crPUM54T_Mg"
+            >https://youtu.be/crPUM54T_Mg</a
+          >
+        </p>
+        <p></p>
+        <p>
+          (I wonder if its formal verification is possible to calculate the
+          fastest possible time 🤔)
+        </p>
+        <p></p>
+      </div>
+    </main>
+  </body>
+</html>

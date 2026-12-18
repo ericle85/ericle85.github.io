@@ -1,0 +1,50 @@
+---
+permalink: /copilot-for-ipad-notes/
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Copilot for iPad notes</title>
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .ProseMirror p:empty {
+        min-height: 1lh;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <nav class="breadcrumbs" aria-label="Breadcrumbs">
+        <a href="/">Eric Le</a><span class="sep">/</span
+        ><span aria-current="page">Copilot for iPad notes</span>
+      </nav>
+      <h1 class="page-title">Copilot for iPad notes</h1>
+      <div class="ProseMirror">
+        <p>
+          At the time I was taking linear algebra, I had trouble writing fast
+          enough in class. And with how predictable math is, I decided to build
+          autocomplete for my notes. I spent a couple months on this but gave up
+          on it.
+        </p>
+        <p></p>
+        <p>
+          Though I did learn some pretty cool things. I got to train handwriting
+          to text models which for its size outclassed Google and other SOTA
+          online handwriting models. Got autocomplete working fully locally with
+          sub 300ms latency. Plus, I got to reverse engineer Cursor Tab and its
+          online learning feedback loop.
+        </p>
+        <p></p>
+        <p>
+          In the end, I found that autocomplete for handwritten strokes doesn't
+          work out as nicely as keyboard because of how much cognitive bandwidth
+          our hand takes up while writing.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
